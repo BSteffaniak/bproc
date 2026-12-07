@@ -8,7 +8,13 @@ license = "MIT"
 
 [features]
 # Default: Basic monitoring works on all platforms
-default = ["monitor-pnet"]
+default = ["monitor-pnet", "assistant", "embedded-bcode", "assistant-openai"]
+
+# AI assistant (bcode); see docs/assistant.md
+assistant = ["dep:bproc-assistant"]
+embedded-bcode = ["assistant", "bproc-assistant/embedded-bcode"]
+assistant-openai = ["assistant", "bproc-assistant/openai"]
+assistant-bedrock = ["assistant", "bproc-assistant/bedrock"]
 
 # Monitor backends (cross-platform)
 monitor-pnet = ["dep:pnet", "dep:pnet_datalink", "dep:pnet_packet"]
@@ -46,7 +52,7 @@ macos-full = ["monitor-pnet"]
 [dependencies]
 # Core dependencies (cross-platform)
 bmux_tui = { git = "https://github.com/BSteffaniak/bmux", branch = "master", features = [
-  "crossterm",
+  "terminal-io",
 ] }
 bmux_tui_components = { git = "https://github.com/BSteffaniak/bmux", branch = "master", features = [
   "selectable-list",
@@ -62,10 +68,14 @@ bmux_tui_components = { git = "https://github.com/BSteffaniak/bmux", branch = "m
   "scrollbar",
 ] }
 bmux_tui_runtime = { git = "https://github.com/BSteffaniak/bmux", branch = "master", default-features = false, features = [
-  "crossterm",
+  "terminal-io",
   "images",
 ] } # master currently gates shared output delivery on images; no image protocols enabled.
 bmux_keyboard = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+# bmux's TUI runtime runs on switchy_async's native executor (see main.rs).
+switchy_async = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master", default-features = false, features = [
+  "native",
+] }
 bmux_text_edit = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 tokio = { version = "1", features = ["full"] }
 pretty_env_logger = "0.5.0"
@@ -88,6 +98,9 @@ pnet_packet = { version = "0.35.0", optional = true }
 # macOS: wraps native libproc API for socket enumeration
 # Linux: uses procfs (see Linux-specific dependencies below)
 # Windows: uses sysinfo (see core dependencies above)
+
+# AI assistant (optional)
+bproc-assistant = { path = "../bproc-assistant", optional = true, default-features = false }
 
 # eBPF support (optional, Linux-only)
 aya = { workspace = true, optional = true }

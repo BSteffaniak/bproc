@@ -1063,8 +1063,8 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
     // throttles installed) once the TUI is up.
     let exit_signals = ExitSignals::register();
     let setup = (|| -> Result<_> {
-        let size = bmux_tui::crossterm::terminal_size()?;
-        let guard = bmux_tui::crossterm::CrosstermTerminalGuard::enter(std::io::stdout())?;
+        let size = bmux_tui::terminal_io::terminal_size()?;
+        let guard = bmux_tui::terminal_io::TerminalGuard::enter(std::io::stdout())?;
         Ok((guard, size))
     })();
     let (guard, size) = match setup {

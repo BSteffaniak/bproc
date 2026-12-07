@@ -25,7 +25,17 @@
           overlays = [ (import rust-overlay) ];
         };
 
-        rustToolchain = pkgs.rust-bin.nightly.latest.default.override {
+        # Host crates build on stable (bcode's dependency graph does not
+        # compile on nightly); only the eBPF programs need nightly, which
+        # `cargo xtask build-ebpf` finds through BPROC_NIGHTLY_{CARGO,RUSTC}.
+        rustToolchain = pkgs.rust-bin.stable.latest.default.override {
+          extensions = [ "rust-src" ];
+          # bmux_mermaid_render (through the embedded bcode) builds its
+          # renderer as a wasm guest at compile time.
+          targets = [ "wasm32-unknown-unknown" ];
+        };
+
+        nightlyToolchain = pkgs.rust-bin.nightly.latest.default.override {
           extensions = [
             "rust-src"
             "llvm-tools-preview"
@@ -61,6 +71,9 @@
             pkgs.bpftools
             pkgs.nftables
           ];
+
+          BPROC_NIGHTLY_CARGO = "${nightlyToolchain}/bin/cargo";
+          BPROC_NIGHTLY_RUSTC = "${nightlyToolchain}/bin/rustc";
 
           shellHook = ''
             # Only exec fish if we're in an interactive shell (not running a command)

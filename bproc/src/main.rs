@@ -878,8 +878,11 @@ async fn main() -> Result<()> {
     let refresh = std::time::Duration::from_millis(config.explorer.refresh_ms.max(250));
     let (collector, procs) = crate::procs::collector::spawn(refresh);
 
-    // Run the app with channel receivers
-    tui_runtime::run(tui_runtime::Startup {
+    // Run the app with channel receivers. bmux's TUI runtime runs on
+    // switchy_async's native executor; bproc's own commands still use Tokio
+    // (spawn_blocking, timers), so drive the native runtime on this thread
+    // while it stays inside Tokio's context.
+    let startup = tui_runtime::Startup {
         collector,
         procs,
         app,
@@ -890,8 +893,10 @@ async fn main() -> Result<()> {
         monitor_thread,
         save: !args.no_save,
         socket_mapper: socket_mapper_preference_str,
+    };
+    tokio::task::block_in_place(|| {
+        switchy_async::runtime::Runtime::new().block_on(tui_runtime::run(startup))
     })
-    .await
 }
 
 /// Re-targeting saved throttles after a restart. PIDs do not survive a

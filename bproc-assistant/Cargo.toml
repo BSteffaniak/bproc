@@ -1,0 +1,28 @@
+[package]
+name = "bproc-assistant"
+version = "0.1.0"
+edition = "2024"
+authors = ["bproc Contributors"]
+description = "bcode-powered assistant for bproc"
+license = "MIT"
+
+[dependencies]
+bcode = { workspace = true, features = ["config", "embedded-plugins"] }
+bcode_bundled_plugins = { workspace = true }
+bcode_session_bridge = { workspace = true }
+bcode_session_bridge_embedded = { workspace = true, optional = true }
+bcode_session_bridge_runtime = { workspace = true }
+log = "0.4.28"
+
+[features]
+default = ["embedded-bcode", "openai"]
+
+# Host bcode's daemon inside bproc, with bcode's standard bundled plugins.
+embedded-bcode = [
+  "bcode_bundled_plugins/static-bundled-plugins",
+  "dep:bcode_session_bridge_embedded",
+]
+
+# Bundled bcode provider plugins for the in-process SDK.
+bedrock = ["bcode/static-bundled-bedrock-provider-plugin"]
+openai = ["bcode/static-bundled-openai-compatible-provider-plugin"]

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["bproc", "bproc-common", "xtask"]
+members = ["bproc", "bproc-assistant", "bproc-common", "xtask"]
 # bproc-ebpf must be excluded because it targets bpfel-unknown-none (no_std)
 # and cannot be built with the workspace's default target
 # It shares workspace dependencies via its own Cargo.toml
@@ -12,9 +12,69 @@ aya-ebpf = "0.1"
 aya-log-ebpf = "0.1"
 bproc-common = { path = "bproc-common", default-features = false }
 
+# Upstream bcode (local sibling checkout, like bdata; switch to git once
+# published). See docs/assistant.md.
+bcode                         = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/bcode" }
+bcode_bundled_plugins         = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/bundled-plugins" }
+bcode_session_bridge          = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/session-bridge" }
+bcode_session_bridge_embedded = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/session-bridge/embedded" }
+bcode_session_bridge_runtime  = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/session-bridge/runtime" }
+
 [profile.dev]
 opt-level = 3
 
 [profile.release]
 lto = true
 opt-level = 3
+
+# bcode resolves these from crates.io and redirects them with its own
+# [patch.crates-io] (git master); patches don't propagate, so repeat bcode's
+# table. This also unifies with bproc's own git bmux dependencies.
+[patch.crates-io]
+bmux_attach_image_protocol         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_codec                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_color                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_config_composition            = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_fonts                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_image                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_ipc                           = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_keyboard                      = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_markdown                      = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_mermaid_render                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_perf_telemetry                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_plugin                        = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_plugin_runtime                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_plugin_schema                 = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_plugin_sdk                    = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_pty                           = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_syntax_render                 = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_terminal                      = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_terminal_grid                 = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_terminal_protocol             = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_text_edit                     = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_tui                           = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_tui_components                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_tui_runtime                   = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+hyperchad_actions                  = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+hyperchad_color                    = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+hyperchad_markdown                 = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+hyperchad_transformer              = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+hyperchad_transformer_models       = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+moosicbox_arb                      = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+moosicbox_assert                   = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+moosicbox_env_utils                = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+moosicbox_json_utils               = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+moosicbox_profiles                 = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+sshenv_vault                       = { git = "https://github.com/BSteffaniak/sshenv", branch = "master" }
+sshenv_vault_models                = { git = "https://github.com/BSteffaniak/sshenv", branch = "master" }
+switchy                            = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_async                      = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_async_macros               = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_database                   = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_database_connection        = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_env                        = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_fs                         = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_random                     = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_schema                     = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_time                       = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+switchy_uuid                       = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }

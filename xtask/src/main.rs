@@ -125,6 +125,24 @@ enum NightlyStrategy {
 
 /// Detect how to invoke nightly Rust on this system
 fn ensure_nightly_available() -> Result<NightlyStrategy> {
+    // Strategy 0: An explicit nightly toolchain (the Nix dev shell exports
+    // these, since its default toolchain is stable for the host crates).
+    if let (Some(cargo_path), Some(rustc_path)) = (
+        std::env::var_os("BPROC_NIGHTLY_CARGO").map(PathBuf::from),
+        std::env::var_os("BPROC_NIGHTLY_RUSTC").map(PathBuf::from),
+    ) && cargo_path.exists()
+        && rustc_path.exists()
+    {
+        println!(
+            "✓ Using nightly from BPROC_NIGHTLY_CARGO/BPROC_NIGHTLY_RUSTC ({})",
+            rustc_path.display()
+        );
+        return Ok(NightlyStrategy::UseNightlyToolchain {
+            cargo_path,
+            rustc_path,
+        });
+    }
+
     // Strategy 1: Check if plain rustc is already nightly
     if let Ok(output) = Command::new("rustc").arg("--version").output()
         && output.status.success()
