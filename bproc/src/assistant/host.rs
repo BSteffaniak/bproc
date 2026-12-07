@@ -66,8 +66,14 @@ pub fn answer(explorer: &mut ExplorerState, env: &HostEnv<'_>, query: HostQuery)
         HostQuery::ValidateFilter { query } => now(Ok(validate_filter(explorer, &query))),
         HostQuery::Screen => now(Ok(screen_summary(explorer))),
         HostQuery::Navigate(navigate) => now(self::navigate(explorer, navigate)),
-        // The session keeps plans; see `plans.rs`.
-        HostQuery::PlanAction(_) | HostQuery::ApplyPlan { .. } => now(Err(tool_error(
+        // The session and runtime answer these; see `mod.rs`.
+        HostQuery::PlanAction(_)
+        | HostQuery::ApplyPlan { .. }
+        | HostQuery::SetThrottle(_)
+        | HostQuery::RemoveThrottle { .. }
+        | HostQuery::AddWatchRule(_)
+        | HostQuery::RemoveWatchRule { .. }
+        | HostQuery::EnableWatchRule { .. } => now(Err(tool_error(
             "UNAVAILABLE",
             "bproc cannot act on processes here",
         ))),

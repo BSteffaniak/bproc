@@ -59,7 +59,7 @@ pub fn apply(panel: &mut AssistantPanel, view: &SessionView, describe: &Describe
                 }
             },
             // A tool bproc cannot describe may still be destructive.
-            destructive: tool == "apply_destructive_plan",
+            destructive: matches!(tool, "apply_destructive_plan" | "add_signal_watch_rule"),
         }
     });
     panel.model = view.model.clone();

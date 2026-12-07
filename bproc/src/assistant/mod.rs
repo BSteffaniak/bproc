@@ -8,6 +8,7 @@
 pub mod feed;
 pub mod host;
 pub mod plans;
+pub mod rules;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -86,13 +87,15 @@ pub struct Step {
     pub tasks: Vec<Task>,
     /// Pump these bridge events as [`AssistantMsg::Event`]s.
     pub subscribe: Option<mpsc::UnboundedReceiver<AttachedEvent>>,
+    /// Requests only the runtime can answer (bandwidth limits).
+    pub runtime: Vec<HostRequest>,
 }
 
 impl Step {
     fn task(task: Task) -> Self {
         Self {
             tasks: vec![task],
-            subscribe: None,
+            ..Self::default()
         }
     }
 }
@@ -396,7 +399,7 @@ impl AssistantSession {
         &mut self,
         request: HostRequest,
         explorer: &mut ExplorerState,
-    ) -> Result<Step, HostRequest> {
+    ) -> Result<Step, Box<HostRequest>> {
         match &request.query {
             HostQuery::PlanAction(args) => {
                 let answer = self.plans.plan(explorer, args.clone());
@@ -442,7 +445,26 @@ impl AssistantSession {
                 }
                 Ok(self.execute(request, plan))
             }
-            _ => Err(request),
+            HostQuery::SetThrottle(_) | HostQuery::RemoveThrottle { .. } => Ok(Step {
+                runtime: vec![request],
+                ..Step::default()
+            }),
+            HostQuery::AddWatchRule(input) => {
+                let answer = rules::add(explorer, input.clone());
+                request.answer(answer);
+                Ok(Step::default())
+            }
+            HostQuery::RemoveWatchRule { id } => {
+                let answer = rules::remove(explorer, *id);
+                request.answer(answer);
+                Ok(Step::default())
+            }
+            HostQuery::EnableWatchRule { id, enabled } => {
+                let answer = rules::enable(explorer, *id, *enabled);
+                request.answer(answer);
+                Ok(Step::default())
+            }
+            _ => Err(Box::new(request)),
         }
     }
 
@@ -486,6 +508,13 @@ impl AssistantSession {
     /// bproc's apply tools.
     fn describe(&self, permission: &PendingPermission) -> Option<(String, String, bool)> {
         let tool = permission.tool_name.strip_prefix(TOOL_PREFIX)?;
+        if tool == "add_signal_watch_rule" {
+            return Some((
+                "Allow the assistant to add a rule that signals processes?".into(),
+                bproc_assistant::call_summary(&permission.tool_name, &permission.arguments),
+                true,
+            ));
+        }
         if tool != "apply_plan" && tool != "apply_destructive_plan" {
             return None;
         }
@@ -557,7 +586,7 @@ impl AssistantSession {
             AttachedEvent::Tool(AssistantUpdate::Host(request)) => {
                 let request = match self.act(request, explorer) {
                     Ok(step) => return step,
-                    Err(request) => request,
+                    Err(request) => *request,
                 };
                 let query = request.query.clone();
                 match host::answer(explorer, env, query) {

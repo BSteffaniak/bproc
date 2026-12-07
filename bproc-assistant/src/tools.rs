@@ -352,6 +352,137 @@ pub struct ApplyPlan {
     pub plan_id: String,
 }
 
+/// Which traffic a bandwidth limit applies to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TrafficArg {
+    /// Everything (default).
+    #[default]
+    All,
+    /// Only traffic to the internet.
+    Internet,
+    /// Only traffic on the local network.
+    Local,
+}
+
+/// Arguments of `set_throttle`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ThrottleInput {
+    /// The process.
+    pub pid: i32,
+    /// Download limit in bytes per second (1 MB/s = 1048576).
+    #[serde(default)]
+    pub download_bytes_per_sec: Option<u64>,
+    /// Upload limit in bytes per second.
+    #[serde(default)]
+    pub upload_bytes_per_sec: Option<u64>,
+    /// Which traffic to limit (default all).
+    #[serde(default)]
+    pub traffic: TrafficArg,
+}
+
+/// What a watch rule watches.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum WatchTargetArg {
+    /// Every process.
+    Any,
+    /// Processes whose name matches (`*` and `?` globs, case-insensitive).
+    Name {
+        /// The name or glob.
+        pattern: String,
+    },
+    /// Processes whose command line contains this (case-insensitive).
+    Command {
+        /// The text.
+        text: String,
+    },
+    /// Processes of a user.
+    User {
+        /// The user name.
+        user: String,
+    },
+    /// One running process (this instance only).
+    Process {
+        /// Its pid.
+        pid: i32,
+    },
+}
+
+/// Whether a watch rule fires above or below its threshold.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ComparisonArg {
+    /// Fire while the value is above the threshold (default).
+    #[default]
+    Above,
+    /// Fire while the value is below it.
+    Below,
+}
+
+/// What a non-signal watch rule does when it fires.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WatchActionArg {
+    /// Show a notification and log it (default).
+    #[default]
+    Notify,
+    /// Only log it in the event timeline.
+    Log,
+}
+
+/// Arguments of `add_watch_rule` and `add_signal_watch_rule`.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WatchRuleInput {
+    /// Short name for the rule (default: generated from the condition).
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Which processes.
+    pub target: WatchTargetArg,
+    /// Metric key: cpu, mem (percent), rss, read, write, down, up (bytes or
+    /// bytes per second), threads, fds, or exits / starts (fire on the event;
+    /// threshold ignored).
+    pub metric: String,
+    /// Above or below (default above).
+    #[serde(default)]
+    pub comparison: ComparisonArg,
+    /// Threshold: percent for cpu/mem, bytes (per second for rates), or a count.
+    #[serde(default)]
+    pub threshold: f64,
+    /// How long the condition must hold before firing (default 10s).
+    #[serde(default)]
+    pub sustain_secs: Option<u64>,
+    /// Least time between firings for one process (default 60s).
+    #[serde(default)]
+    pub cooldown_secs: Option<u64>,
+    /// add_watch_rule: notify (default) or log.
+    #[serde(default)]
+    pub action: WatchActionArg,
+    /// add_signal_watch_rule only: the signal sent to a process that fires it.
+    #[serde(default)]
+    pub signal: Option<SignalArg>,
+}
+
+/// Arguments naming a watch rule.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuleInput {
+    /// The rule id (from list_watches).
+    pub id: u64,
+}
+
+/// Arguments of `enable_watch_rule`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EnableRuleInput {
+    /// The rule id (from list_watches).
+    pub id: u64,
+    /// Turn it on (true) or off (false).
+    pub enabled: bool,
+}
+
 /// Most targets a plan takes without `confirm_large`.
 pub const LARGE_PLAN: usize = 50;
 /// Most targets a plan takes at all.
@@ -542,6 +673,49 @@ fn specs() -> Vec<ToolSpec> {
             schema: schema::<ApplyPlan>,
             policy: ToolPolicy::Mutating,
         },
+        ToolSpec {
+            name: "set_throttle",
+            description: "Limit one process's network bandwidth (download and/or upload, in \
+                          bytes per second), replacing any limit it has. Needs bproc's packet \
+                          capture privileges. The user is asked first.",
+            schema: schema::<ThrottleInput>,
+            policy: ToolPolicy::Mutating,
+        },
+        ToolSpec {
+            name: "remove_throttle",
+            description: "Remove a process's bandwidth limit. The user is asked first.",
+            schema: schema::<PidInput>,
+            policy: ToolPolicy::Mutating,
+        },
+        ToolSpec {
+            name: "add_watch_rule",
+            description: "Add a watch rule that notifies (or only logs) when processes cross a \
+                          threshold for a while, or start or exit. Saved to bproc's config. \
+                          The user is asked first. Returns the rule and its id.",
+            schema: schema::<WatchRuleInput>,
+            policy: ToolPolicy::Mutating,
+        },
+        ToolSpec {
+            name: "add_signal_watch_rule",
+            description: "Add a watch rule that sends a signal (set `signal`) to each process \
+                          that fires it, e.g. kill node processes above 90% CPU for 5 minutes. \
+                          Protected processes are never signalled and each rule sends at most 5 \
+                          signals per update. The user is asked every time.",
+            schema: schema::<WatchRuleInput>,
+            policy: ToolPolicy::Mutating,
+        },
+        ToolSpec {
+            name: "remove_watch_rule",
+            description: "Delete a watch rule. The user is asked first.",
+            schema: schema::<RuleInput>,
+            policy: ToolPolicy::Mutating,
+        },
+        ToolSpec {
+            name: "enable_watch_rule",
+            description: "Turn a watch rule on or off. The user is asked first.",
+            schema: schema::<EnableRuleInput>,
+            policy: ToolPolicy::Mutating,
+        },
     ]
 }
 
@@ -679,6 +853,35 @@ async fn call(
             plan_id: parse::<ApplyPlan>(arguments)?.plan_id,
             destructive: true,
         },
+        "set_throttle" => HostQuery::SetThrottle(parse(arguments)?),
+        "remove_throttle" => HostQuery::RemoveThrottle {
+            pid: parse::<PidInput>(arguments)?.pid,
+        },
+        "add_watch_rule" | "add_signal_watch_rule" => {
+            let input: WatchRuleInput = parse(arguments)?;
+            let signals = name == "add_signal_watch_rule";
+            if signals != input.signal.is_some() {
+                return Err(tool_error(
+                    "INVALID_ARGUMENTS",
+                    if signals {
+                        "add_signal_watch_rule needs `signal`"
+                    } else {
+                        "add_watch_rule cannot send signals; use add_signal_watch_rule"
+                    },
+                ));
+            }
+            HostQuery::AddWatchRule(input)
+        }
+        "remove_watch_rule" => HostQuery::RemoveWatchRule {
+            id: parse::<RuleInput>(arguments)?.id,
+        },
+        "enable_watch_rule" => {
+            let input: EnableRuleInput = parse(arguments)?;
+            HostQuery::EnableWatchRule {
+                id: input.id,
+                enabled: input.enabled,
+            }
+        }
         other => {
             return Err(tool_error(
                 "UNKNOWN_TOOL",
@@ -704,13 +907,41 @@ async fn host(updates: &mpsc::UnboundedSender<AssistantUpdate>, query: HostQuery
 mod tests {
     use super::*;
 
+    const MUTATING: &[&str] = &[
+        "apply_plan",
+        "apply_destructive_plan",
+        "set_throttle",
+        "remove_throttle",
+        "add_watch_rule",
+        "add_signal_watch_rule",
+        "remove_watch_rule",
+        "enable_watch_rule",
+    ];
+
     #[test]
-    fn every_tool_is_prefixed_and_only_apply_tools_mutate() {
+    fn signal_rules_need_their_own_tool() {
+        let rule = r#"{"target":{"kind":"name","pattern":"node"},"metric":"cpu","threshold":90,"signal":"kill"}"#;
+        let (updates, _requests) = mpsc::unbounded_channel();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let outcome = runtime.block_on(invoke(&updates, "bproc.add_watch_rule", rule));
+        assert!(matches!(outcome, ToolOutcome::Failed { code, .. } if code == "INVALID_ARGUMENTS"));
+        let outcome = runtime.block_on(invoke(
+            &updates,
+            "bproc.add_signal_watch_rule",
+            r#"{"target":{"kind":"any"},"metric":"cpu","threshold":90}"#,
+        ));
+        assert!(matches!(outcome, ToolOutcome::Failed { code, .. } if code == "INVALID_ARGUMENTS"));
+    }
+
+    #[test]
+    fn only_the_tools_that_change_things_mutate() {
         let tools = descriptors();
         assert!(tools.len() >= 15);
         for tool in &tools {
             assert!(tool.name.starts_with(TOOL_PREFIX), "{}", tool.name);
-            let mutating = tool.name.starts_with("bproc.apply_");
+            let mutating = MUTATING.contains(&tool.name.trim_start_matches(TOOL_PREFIX));
             let expected = if mutating {
                 ToolPolicy::Mutating
             } else {

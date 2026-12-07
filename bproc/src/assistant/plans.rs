@@ -61,7 +61,8 @@ pub struct Plans {
     plans: VecDeque<(String, Plan)>,
 }
 
-const fn signal(arg: SignalArg) -> Signal {
+/// bproc's signal for a tool's.
+pub const fn signal(arg: SignalArg) -> Signal {
     match arg {
         SignalArg::Term => Signal::Term,
         SignalArg::Kill => Signal::Kill,

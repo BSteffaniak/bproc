@@ -29,9 +29,10 @@ pub use bcode_session_bridge::BridgeEvents;
 pub use bcode_session_bridge::models as bridge;
 pub use bcode_session_bridge_runtime::NamedExecutable;
 pub use tools::{
-    ActionArg, LARGE_PLAN, ListProcesses, MAX_PLAN, Navigate, PlanAction, ProcessDetail,
-    RecentEvents, SignalArg, TOOL_DEADLINE_MS, TOOL_PREFIX, ToolError, TopConsumers, descriptors,
-    invoke, tool_error,
+    ActionArg, ComparisonArg, LARGE_PLAN, ListProcesses, MAX_PLAN, Navigate, PlanAction,
+    ProcessDetail, RecentEvents, SignalArg, TOOL_DEADLINE_MS, TOOL_PREFIX, ThrottleInput,
+    ToolError, TopConsumers, TrafficArg, WatchActionArg, WatchRuleInput, WatchTargetArg,
+    descriptors, invoke, tool_error,
 };
 
 /// bproc's application id in bcode: the origin of its sessions and the
@@ -114,6 +115,27 @@ pub enum HostQuery {
         plan_id: String,
         /// Called as `apply_destructive_plan`.
         destructive: bool,
+    },
+    /// Limit a process's bandwidth.
+    SetThrottle(ThrottleInput),
+    /// Remove a process's bandwidth limit.
+    RemoveThrottle {
+        /// The process.
+        pid: i32,
+    },
+    /// Add a watch rule (`signal` is set only by `add_signal_watch_rule`).
+    AddWatchRule(WatchRuleInput),
+    /// Delete a watch rule.
+    RemoveWatchRule {
+        /// The rule.
+        id: u64,
+    },
+    /// Turn a watch rule on or off.
+    EnableWatchRule {
+        /// The rule.
+        id: u64,
+        /// On or off.
+        enabled: bool,
     },
 }
 
@@ -218,8 +240,10 @@ pub fn instructions(prefix: &str) -> String {
          processes it froze, then call the apply tool it names with the plan_id. The user is \
          asked to approve; a refusal is final for that plan, so do not retry it. Prefer `term` \
          over `kill`; offer `kill` only for processes still running after `term`. Never target \
-         system processes the user did not name. bproc cannot limit bandwidth for you yet: \
-         point the user at bproc's t key.\n\
+         system processes the user did not name.\n\
+         * {p}set_throttle limits a process's bandwidth; {p}add_watch_rule alerts on a \
+         condition (\"tell me if node goes above 80% CPU\"), {p}add_signal_watch_rule acts \
+         on it. Look up pids and rule ids first; these ask the user too.\n\
          * Each message carries a short summary of the screen; it may be stale, so re-read \
          with the tools before relying on numbers.\n\
          * Keep answers short and concrete: name the culprits, the numbers, and what to do.\n"
@@ -295,6 +319,51 @@ pub fn call_summary(name: &str, arguments: &str) -> String {
             format!("{kind} {what} → {targets}")
         }
         "apply_plan" | "apply_destructive_plan" => field("plan_id").unwrap_or_default(),
+        "set_throttle" => {
+            let rate = |key: &str| {
+                arguments
+                    .get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .map(|bytes| format!("{:.1} KB/s", bytes as f64 / 1024.0))
+            };
+            let mut text = field("pid")
+                .map(|pid| format!("PID {pid}"))
+                .unwrap_or_default();
+            if let Some(down) = rate("download_bytes_per_sec") {
+                let _ = write!(text, " ↓{down}");
+            }
+            if let Some(up) = rate("upload_bytes_per_sec") {
+                let _ = write!(text, " ↑{up}");
+            }
+            text
+        }
+        "remove_throttle" => field("pid")
+            .map(|pid| format!("PID {pid}"))
+            .unwrap_or_default(),
+        "add_watch_rule" | "add_signal_watch_rule" => {
+            let target = arguments.get("target").map_or_else(String::new, |target| {
+                ["pattern", "text", "user", "pid"]
+                    .iter()
+                    .find_map(|key| target.get(*key))
+                    .map_or_else(
+                        || "any process".to_string(),
+                        |v| v.as_str().map_or_else(|| v.to_string(), str::to_string),
+                    )
+            });
+            let mut text = format!(
+                "{target}: {} {} {}",
+                field("metric").unwrap_or_default(),
+                field("comparison").unwrap_or_else(|| "above".into()),
+                field("threshold").unwrap_or_default()
+            );
+            if let Some(signal) = field("signal") {
+                let _ = write!(text, " → {signal}");
+            }
+            text
+        }
+        "remove_watch_rule" | "enable_watch_rule" => field("id")
+            .map(|id| format!("rule {id}"))
+            .unwrap_or_default(),
         _ => arguments
             .as_object()
             .map(|map| {

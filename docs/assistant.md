@@ -86,8 +86,17 @@ Process actions (Phase 2) are split so that approval always covers exact process
 `{"kind": "affinity", "cpus": [0, 1]}`. Splitting the apply tool by risk keeps an
 "always allow" given to a renice from ever covering a kill.
 
-Later (Phase 3), also mutating: `throttle_process`, `remove_throttle`, `add_watch_rule`,
-`remove_watch_rule` (a rule whose action signals counts as destructive).
+Phase 3, also mutating:
+
+| Tool                                                   | Does                                                                                                                         |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `set_throttle {pid, download_bytes_per_sec, upload_bytes_per_sec, traffic}` | Sent through the runtime's effect service like the throttle dialog; answered from the effect's receipt (by sequence). A backend that cannot limit that traffic returns `NEEDS_USER` (the user picks a backend with `t`). |
+| `remove_throttle {pid}`                                | Same path.                                                                                                                   |
+| `add_watch_rule`                                       | Notify/log rules: target (any, name glob, command text, user, one process), metric key, above/below, threshold, sustain, cooldown. Saved like the Watches screen. |
+| `add_signal_watch_rule`                                | The same plus `signal`; destructive (no "always"). `procs::safety::guard_firings` still protects processes and caps signals.  |
+| `remove_watch_rule {id}`, `enable_watch_rule {id, enabled}` | Edit rules by id.                                                                                                       |
+
+Export stays a user action for now.
 
 ## Safety
 

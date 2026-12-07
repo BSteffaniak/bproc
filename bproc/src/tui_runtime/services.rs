@@ -124,6 +124,10 @@ impl Service {
         self.sequence = sequence;
         Ok(rx)
     }
+    /// Sequence of the last accepted request.
+    pub fn sequence(&self) -> u64 {
+        self.sequence
+    }
     // Shutdown is outside Program::update and must wait for FIFO admission, not reject a full queue.
     pub async fn finish(&mut self, effect: Effect) -> Result<ServiceResult> {
         self.sequence += 1;

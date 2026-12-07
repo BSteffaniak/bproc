@@ -28,6 +28,23 @@ fn throttle_request(app: &AppState) -> Option<ThrottleRequest> {
         },
     })
 }
+/// The assistant's answer for a throttle effect's receipt.
+#[cfg(feature = "assistant")]
+fn throttle_answer(result: &ServiceResult) -> bproc_assistant::HostAnswer {
+    use bproc_assistant::tool_error;
+    if result.dialog.is_some() {
+        return Err(tool_error(
+            "NEEDS_USER",
+            "bproc's current bandwidth backend cannot limit this kind of traffic. Ask the user \
+             to set the limit in bproc (select the process, press t) to choose a backend.",
+        ));
+    }
+    match result.status.as_deref() {
+        Some(status) if status.starts_with("Failed") => Err(tool_error("FAILED", status)),
+        Some(status) => Ok(serde_json::json!({ "summary": status })),
+        None => Ok(serde_json::json!({ "summary": "done" })),
+    }
+}
 fn queue_preferences(config: &config::Config, effects: &mut Vec<Effect>) -> Result<()> {
     effects.push(Effect::Preferences {
         filters: config.filtered_interfaces.clone(),
@@ -444,6 +461,9 @@ struct Application {
     /// Bridge event subscriptions started (each connection gets a new key).
     #[cfg(feature = "assistant")]
     assistant_subscriptions: u64,
+    /// Assistant tool calls waiting for an effect, by its sequence.
+    #[cfg(feature = "assistant")]
+    assistant_effects: std::collections::HashMap<u64, bproc_assistant::HostRequest>,
 }
 impl Application {
     /// Route a service / legacy notice: failures become error toasts,
@@ -779,23 +799,99 @@ impl Application {
                 },
             ));
         }
+        for request in step.runtime {
+            self.assistant_runtime(request, update);
+        }
     }
-    fn effect(&mut self, effect: Effect, update: &mut Update<Message>) -> Result<()> {
+    /// Answer the assistant's bandwidth-limit calls through the effect
+    /// service, as the throttle dialog does.
+    #[cfg(feature = "assistant")]
+    fn assistant_runtime(
+        &mut self,
+        request: bproc_assistant::HostRequest,
+        update: &mut Update<Message>,
+    ) {
+        use bproc_assistant::{HostQuery, TrafficArg, tool_error};
+        let query = request.query.clone();
+        let effect = match &query {
+            HostQuery::SetThrottle(input) => {
+                if input.download_bytes_per_sec.is_none() && input.upload_bytes_per_sec.is_none() {
+                    request.answer(Err(tool_error(
+                        "INVALID_ARGUMENTS",
+                        "Give download_bytes_per_sec, upload_bytes_per_sec, or both",
+                    )));
+                    return;
+                }
+                let key = match self.throttle_identity(input.pid) {
+                    Ok(key) => key,
+                    Err(error) => {
+                        request.answer(Err(tool_error("NOT_FOUND", error)));
+                        return;
+                    }
+                };
+                Effect::Apply(ThrottleRequest {
+                    pid: input.pid,
+                    name: self.app.explorer.name_of(&key),
+                    limit: crate::process::ThrottleLimit {
+                        download_limit: input.download_bytes_per_sec,
+                        upload_limit: input.upload_bytes_per_sec,
+                        traffic_type: match input.traffic {
+                            TrafficArg::All => crate::process::TrafficType::All,
+                            TrafficArg::Internet => crate::process::TrafficType::Internet,
+                            TrafficArg::Local => crate::process::TrafficType::Local,
+                        },
+                    },
+                })
+            }
+            HostQuery::RemoveThrottle { pid } => {
+                if !self.throttles.contains_key(pid) {
+                    request.answer(Err(tool_error(
+                        "NOT_THROTTLED",
+                        format!("PID {pid} has no bandwidth limit"),
+                    )));
+                    return;
+                }
+                let name = self
+                    .app
+                    .explorer
+                    .store
+                    .by_pid(*pid)
+                    .map_or_else(|| format!("PID {pid}"), |row| row.name().to_string());
+                Effect::Remove { pid: *pid, name }
+            }
+            _ => {
+                request.answer(Err(tool_error("UNAVAILABLE", "not a runtime request")));
+                return;
+            }
+        };
+        match self.effect(effect, update) {
+            Ok(Some(sequence)) => {
+                self.assistant_effects.insert(sequence, request);
+            }
+            _ => request.answer(Err(tool_error(
+                "BUSY",
+                "bproc's throttle service is busy; try again shortly",
+            ))),
+        }
+    }
+    /// Queue `effect`; its sequence when the service accepted it.
+    fn effect(&mut self, effect: Effect, update: &mut Update<Message>) -> Result<Option<u64>> {
         // Bound accepted-but-unconsumed receipts as well as the service's FIFO.
         if self.in_flight_effects >= 32 {
             self.notify(
                 "Failed to queue action: service busy; retry after pending work completes".into(),
             );
-            return Ok(());
+            return Ok(None);
         }
         // Admission happens now, not when command futures happen to be polled.
         let reply = match self.service.request(effect) {
             Ok(reply) => reply,
             Err(error) => {
                 self.notify(format!("Failed to queue action: {error:#}"));
-                return Ok(());
+                return Ok(None);
             }
         };
+        let sequence = self.service.sequence();
         self.in_flight_effects += 1;
         let dialog_generation = self.dialog_generation;
         let dialog_pid = self.app.throttle_dialog.target_pid;
@@ -805,7 +901,7 @@ impl Application {
                 Err(error) => Message::EffectFailed(error.to_string()),
             })
         }));
-        Ok(())
+        Ok(Some(sequence))
     }
 }
 impl Program for Application {
@@ -944,6 +1040,10 @@ impl Program for Application {
                 self.receipts
                     .insert(result.sequence, (*result, generation, dialog_pid));
                 while let Some((result, generation, dialog_pid)) = self.receipts.pop() {
+                    #[cfg(feature = "assistant")]
+                    if let Some(request) = self.assistant_effects.remove(&result.sequence) {
+                        request.answer(throttle_answer(&result));
+                    }
                     self.throttles = result.throttles;
                     self.backend = Some(result.backend);
                     if let Some(status) = result.status {
@@ -1180,6 +1280,8 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         assistant,
         #[cfg(feature = "assistant")]
         assistant_subscriptions: 0,
+        #[cfg(feature = "assistant")]
+        assistant_effects: Default::default(),
     };
     let terminal = bmux_tui::terminal::Terminal::new(
         std::io::stdout(),
@@ -1401,6 +1503,8 @@ mod tests {
             assistant,
             #[cfg(feature = "assistant")]
             assistant_subscriptions: 0,
+            #[cfg(feature = "assistant")]
+            assistant_effects: Default::default(),
         }
     }
     /// Text of the newest error toast (service failures are toasts now).
