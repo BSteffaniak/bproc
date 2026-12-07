@@ -8,13 +8,12 @@ license = "MIT"
 
 [features]
 # Default: Basic monitoring works on all platforms
-default = ["monitor-pnet", "assistant", "embedded-bcode", "assistant-openai"]
+default = ["monitor-pnet", "assistant", "embedded-bcode"]
 
-# AI assistant (bcode); see docs/assistant.md
+# AI assistant (bcode); see docs/assistant.md. The embedded bcode bundles
+# its standard plugins, model providers included.
 assistant = ["dep:bproc-assistant"]
 embedded-bcode = ["assistant", "bproc-assistant/embedded-bcode"]
-assistant-openai = ["assistant", "bproc-assistant/openai"]
-assistant-bedrock = ["assistant", "bproc-assistant/bedrock"]
 
 # Monitor backends (cross-platform)
 monitor-pnet = ["dep:pnet", "dep:pnet_datalink", "dep:pnet_packet"]

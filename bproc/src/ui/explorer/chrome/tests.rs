@@ -939,6 +939,8 @@ fn clicking_presets_screens_and_chips_updates_state() {
     draw_full(&mut state, 160, 40);
     let rect = state.hits.rect_of(|h| matches!(h, Hit::Screen(_))).unwrap();
     mouse(&mut state, MouseEventKind::ScrollDown, rect);
+    assert_eq!(state.screen, Screen::Assistant);
+    mouse(&mut state, MouseEventKind::ScrollDown, rect);
     assert_eq!(state.screen, Screen::Processes);
     click(&mut state, Hit::Screen(Screen::Events));
     assert_eq!(state.screen, Screen::Events);

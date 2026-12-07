@@ -11,6 +11,7 @@
 //! Painters never perform I/O. Side effects are queued in `outbox` as
 //! `UiRequest`s which the runtime executes off the UI thread.
 pub mod actions;
+pub mod assistant;
 pub mod chrome;
 pub mod detail_panel;
 pub mod help;
@@ -66,6 +67,8 @@ pub enum UiRequest {
     /// Copy text to the terminal clipboard (OSC 52).
     Copy(String),
     Legacy(LegacyRequest),
+    /// Talk to the assistant (see `assistant.rs`).
+    Assistant(assistant::AssistantRequest),
     Quit,
 }
 
@@ -121,6 +124,7 @@ pub struct ExplorerState {
     pub watch: WatchEngine,
     pub events_view: screens::EventsView,
     pub watches_view: screens::WatchesView,
+    pub assistant: assistant::AssistantPanel,
     pub screen: Screen,
     pub hits: HitMap,
     pub outbox: Vec<UiRequest>,
@@ -128,6 +132,8 @@ pub struct ExplorerState {
     pub traffic: TrafficType,
     /// Explains missing network data (e.g. capture needs root).
     pub network_note: Option<String>,
+    /// Processes the last snapshot could only partly read (permissions).
+    pub permission_limited: usize,
     pub pointer: Pointer,
     /// Transient status line message.
     pub flash: Option<(String, Instant)>,
@@ -160,12 +166,14 @@ impl ExplorerState {
             watch: WatchEngine::new(rules),
             events_view: screens::EventsView::default(),
             watches_view: screens::WatchesView::default(),
+            assistant: assistant::AssistantPanel::default(),
             screen: Screen::Processes,
             hits: HitMap::default(),
             outbox: Vec::new(),
             paused: false,
             traffic: TrafficType::All,
             network_note: None,
+            permission_limited: 0,
             pointer: Pointer::default(),
             flash: None,
             uid: current_uid(),
@@ -200,6 +208,7 @@ impl ExplorerState {
 
     pub fn apply_snapshot(&mut self, snapshot: ProcSnapshot) {
         let evaluate = snapshot.clone();
+        self.permission_limited = snapshot.permission_limited;
         self.store.apply_snapshot(snapshot);
         self.events.record_snapshot(&evaluate, &self.store);
         let firings = self.watch.evaluate(&evaluate, &self.store);
@@ -354,10 +363,14 @@ impl ExplorerState {
                         if layout.dock.width > 0 && layout.dock.height > 0 {
                             detail_panel::draw(&mut frame, layout.dock, self);
                         }
+                        if layout.assistant.width > 0 && layout.assistant.height > 0 {
+                            assistant::draw(&mut frame, layout.assistant, self);
+                        }
                     }
                 }
                 Screen::Events => screens::draw_events(&mut frame, layout.main, self),
                 Screen::Watches => screens::draw_watches(&mut frame, layout.main, self),
+                Screen::Assistant => assistant::draw(&mut frame, layout.main, self),
             }
             chrome::draw_fkeys(&mut frame, layout.fkeys, self);
             chrome::draw_status(&mut frame, layout.status, self, env);
@@ -401,6 +414,30 @@ impl ExplorerState {
         let main = Rect::new(area.x, y, area.width, main_h);
         let fkeys = Rect::new(area.x, y + main_h, area.width, u16::from(bottom_h > 0));
         let status = Rect::new(area.x, y + main_h + 1, area.width, u16::from(bottom_h > 1));
+        // The docked assistant sits beside everything else on Processes: on
+        // the right when there is room, else along the bottom.
+        let (work, assistant) = if self.assistant.docked
+            && self.screen == Screen::Processes
+            && !self.detail.is_full()
+        {
+            if main.width >= 90 {
+                let w = (main.width * 2 / 5).clamp(36, 90);
+                (
+                    Rect::new(main.x, main.y, main.width - w, main.height),
+                    Rect::new(main.x + main.width - w, main.y, w, main.height),
+                )
+            } else {
+                let h = (main.height / 2).max(6).min(main.height);
+                (
+                    Rect::new(main.x, main.y, main.width, main.height - h),
+                    Rect::new(main.x, main.y + main.height - h, main.width, h),
+                )
+            }
+        } else {
+            (main, Rect::new(main.x, main.y + main.height, main.width, 0))
+        };
+        let main_full = main;
+        let main = work;
         let (table, dock) = if self.detail.is_docked() && self.screen == Screen::Processes {
             match self.settings.dock {
                 DockPosition::Bottom => {
@@ -434,9 +471,10 @@ impl ExplorerState {
             header,
             toolbar,
             search,
-            main,
+            main: main_full,
             table,
             dock,
+            assistant,
             fkeys,
             status,
         }
@@ -481,6 +519,13 @@ impl ExplorerState {
         }
         match event {
             Event::Mouse(mouse) => self.handle_mouse(mouse),
+            Event::Key(key)
+                if self.assistant_focused()
+                    && assistant::handle_key(self, key) == Outcome::Consumed =>
+            {
+                Outcome::Consumed
+            }
+            Event::Paste(text) if self.assistant_focused() => assistant::paste(self, text),
             Event::Key(key) => {
                 if self.search.focused && search::handle_key(self, key) == Outcome::Consumed {
                     return Outcome::Consumed;
@@ -500,6 +545,7 @@ impl ExplorerState {
                     Screen::Events | Screen::Watches => {
                         screens::handle_key(self, key) == Outcome::Consumed
                     }
+                    Screen::Assistant => false,
                 };
                 if consumed {
                     return Outcome::Consumed;
@@ -574,6 +620,12 @@ impl ExplorerState {
             if !matches!(hit, Hit::SearchBox | Hit::SearchClear) {
                 self.search.focused = false;
             }
+            if !matches!(
+                hit,
+                Hit::AssistantBody | Hit::AssistantInput | Hit::AssistantAnswer { .. }
+            ) {
+                self.assistant.focused = false;
+            }
         }
         let click = Click {
             mouse,
@@ -603,6 +655,9 @@ impl ExplorerState {
             | Hit::DetailBody
             | Hit::DetailRow { .. }
             | Hit::ProcessLink { .. } => detail_panel::handle_mouse(self, &click),
+            Hit::AssistantBody | Hit::AssistantInput | Hit::AssistantAnswer { .. } => {
+                assistant::handle_mouse(self, &click)
+            }
             Hit::ScreenBody
             | Hit::EventRow { .. }
             | Hit::WatchRow { .. }
@@ -664,6 +719,7 @@ impl ExplorerState {
                     None
                 }
             }
+            Screen::Assistant => None,
         }
     }
 
@@ -692,7 +748,7 @@ impl ExplorerState {
                 self.action_targets(self.table.selected())
             }
             Screen::Processes => self.detail.key().into_iter().collect(),
-            Screen::Events | Screen::Watches => self
+            Screen::Events | Screen::Watches | Screen::Assistant => self
                 .screen_subject()
                 .filter(|k| self.is_alive(k))
                 .into_iter()
@@ -724,7 +780,7 @@ impl ExplorerState {
         // table selection to the highlighted row's process.
         let selected = match self.screen {
             Screen::Processes => self.screen_subject(),
-            Screen::Events | Screen::Watches => self.table.selected(),
+            Screen::Events | Screen::Watches | Screen::Assistant => self.table.selected(),
         };
         if self.screen != Screen::Processes && action.is_process_scoped() {
             // Exactly the highlighted row's process; marks never apply here.
@@ -748,6 +804,7 @@ impl ExplorerState {
         let Some(key) = self.screen_subject() else {
             self.flash(match self.screen {
                 Screen::Watches => "Tab to an alerting process to act on it",
+                Screen::Assistant => "Switch to Processes (1) to act on a process",
                 _ => "Select an event tied to a running process",
             });
             return false;
@@ -792,6 +849,7 @@ impl ExplorerState {
                 })
             }),
             Screen::Watches => self.hits.rect_of(|h| *h == Hit::ProcessLink { key }),
+            Screen::Assistant => None,
         };
         rect.map(|r| Point::new(r.x + 8, r.y + 1))
             .unwrap_or(Point::new(self.last_area.x + 4, self.last_area.y + 4))
@@ -1031,6 +1089,8 @@ impl ExplorerState {
                 self.request(UiRequest::SaveSettings);
             }
             Action::Processes => self.screen = Screen::Processes,
+            Action::Assistant => self.open_assistant_screen(),
+            Action::AssistantDock => self.toggle_assistant_dock(),
             Action::Events => self.screen = Screen::Events,
             Action::Watches => self.screen = Screen::Watches,
             Action::WatchProcess => {
@@ -1505,6 +1565,8 @@ pub struct Layout {
     pub header: Rect,
     pub toolbar: Rect,
     pub search: Rect,
+    /// The docked assistant panel (zero-sized when not shown).
+    pub assistant: Rect,
     pub main: Rect,
     pub table: Rect,
     pub dock: Rect,

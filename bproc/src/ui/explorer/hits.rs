@@ -36,15 +36,22 @@ pub enum Screen {
     Processes,
     Events,
     Watches,
+    Assistant,
 }
 
 impl Screen {
-    pub const ALL: [Screen; 3] = [Screen::Processes, Screen::Events, Screen::Watches];
+    pub const ALL: [Screen; 4] = [
+        Screen::Processes,
+        Screen::Events,
+        Screen::Watches,
+        Screen::Assistant,
+    ];
     pub const fn label(self) -> &'static str {
         match self {
             Self::Processes => "Processes",
             Self::Events => "Events",
             Self::Watches => "Watches",
+            Self::Assistant => "Assistant",
         }
     }
 }
@@ -115,6 +122,13 @@ pub enum Hit {
     },
     // Events / watches screens (screens.rs)
     ScreenBody,
+    // Assistant panel (assistant.rs)
+    AssistantBody,
+    AssistantInput,
+    AssistantAnswer {
+        allow: bool,
+        remember: bool,
+    },
     EventRow {
         index: usize,
     },

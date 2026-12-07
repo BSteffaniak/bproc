@@ -680,6 +680,7 @@ fn screen_short(screen: Screen) -> &'static str {
         Screen::Processes => "Procs",
         Screen::Events => "Events",
         Screen::Watches => "Watch",
+        Screen::Assistant => "AI",
     }
 }
 
@@ -756,6 +757,7 @@ fn screen_tabs(
             Screen::Processes => (0, "", Style::new()),
             Screen::Events => (reserve(unseen, true), " •", theme::accent()),
             Screen::Watches => (reserve(alerting, has_rules), " ⚠", theme::alert()),
+            Screen::Assistant => (0, "", Style::new()),
         };
         if count > 0 {
             let badge_style = if active { style } else { color };
@@ -1347,6 +1349,7 @@ fn screen_action(screen: Screen) -> Action {
         Screen::Processes => Action::Processes,
         Screen::Events => Action::Events,
         Screen::Watches => Action::Watches,
+        Screen::Assistant => Action::Assistant,
     }
 }
 

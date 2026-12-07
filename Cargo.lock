@@ -1048,44 +1048,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcode"
-version = "0.0.1-alpha.0"
-dependencies = [
- "bcode_agent_permissions",
- "bcode_agent_policy",
- "bcode_agent_profile",
- "bcode_agent_runtime",
- "bcode_build_info",
- "bcode_bundled_plugins",
- "bcode_config",
- "bcode_model",
- "bcode_model_catalog",
- "bcode_model_provider_runtime",
- "bcode_openai_compatible_provider_plugin",
- "bcode_plugin",
- "bcode_plugin_config",
- "bcode_plugin_sdk",
- "bcode_provider_auth",
- "bcode_provider_auth_models",
- "bcode_session_models",
- "bcode_tool",
- "bcode_workflow",
- "futures 0.3.34",
- "hex",
- "jsonschema",
- "partial-json-fixer",
- "pin-project-lite",
- "schemars",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "switchy",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "bcode_agent_permissions"
 version = "0.0.1-alpha.0"
 dependencies = [
@@ -1252,15 +1214,6 @@ dependencies = [
  "switchy_database_connection",
  "thiserror 2.0.21",
  "tokio",
-]
-
-[[package]]
-name = "bcode_build_info"
-version = "0.0.1-alpha.0"
-dependencies = [
- "hex",
- "sha2 0.11.3",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3958,12 +3911,17 @@ dependencies = [
 name = "bproc-assistant"
 version = "0.1.0"
 dependencies = [
- "bcode",
  "bcode_bundled_plugins",
  "bcode_session_bridge",
  "bcode_session_bridge_embedded",
  "bcode_session_bridge_runtime",
  "log",
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -12085,6 +12043,7 @@ version = "0.1.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
 dependencies = [
+ "log",
  "pin-project-lite",
  "tracing-attributes",
  "tracing-core",

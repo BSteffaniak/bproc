@@ -1,6 +1,6 @@
 # bproc assistant (embedded bcode) — plan
 
-Status: planned. Phase 0 in progress.
+Status: Phase 1 (read-only assistant) implemented; Phases 2–5 planned.
 
 An AI assistant inside bproc that answers questions about the machine ("find
 out what is making my computer feel slow") and acts on processes ("kill all
@@ -31,24 +31,26 @@ every tool call's permission, and bproc renders its own chat UI from bcode's
 
 ### Crates
 
-- `bproc-assistant-models` (`bproc_assistant_models`): wire types only (serde + schemars): `SystemSummary`, `ProcessSummary`, `ProcessGroup`, `EventSummary`, `WatchSummary`, `ThrottleSummary`, `ScreenSummary`, `AppAction`, `ActionRisk { Navigate, Setup, Destructive }`, `ActionPreview`, `AssistantSettings` and its policy enums.
-- `bproc-assistant` (`bproc_assistant`): `attach`/`Attached` (register, create/list/observe/submit/cancel, `serve`), tool specs and handlers, instructions, `TurnContext::blocks`. A port of bdata's `attached.rs`, `lib.rs`, and `tools.rs`.
+- `bproc-assistant` (`bproc_assistant`): `attach`/`Attached` (register, create/observe/submit/cancel, `serve`), the tool table (`tools`), the `system_diagnostics` probes (`diagnostics`), command-line redaction (`redact`), instructions and `TurnContext::blocks`. A port of bdata's `attached.rs`/`tools.rs`, without the in-process SDK (bproc has no inline edits), so it needs only the session bridge and the embedded daemon.
+- In `bproc`: `assistant/` (behind the `assistant` feature) holds the session glue (`mod.rs`), the host that answers tool calls from the explorer (`host.rs`), and the snapshot-to-transcript feed (`feed.rs`); `ui/explorer/assistant.rs` is the panel, compiled in every build.
 
-Tools never touch `ProcessStore`. As in bdata they ask the host through
-`AssistantUpdate::{Host, Act, Ask}` channels, and the bproc binary answers from
-`explorer.store` in a new `bproc/src/assistant/` module that maps `Row` to the
-summary types. So the assistant crates depend only on the models crate and
-bcode, and bproc needs no library split.
+Tools never touch `ProcessStore`. As in bdata they ask the host through a
+`HostQuery`, and bproc answers from `explorer.store` (`assistant/host.rs`),
+returning JSON. A separate models crate was dropped: bproc is the only
+consumer of the query types, and the UI only sees bproc's own transcript
+types, so builds without the feature compile the same UI and say why the
+assistant is unavailable.
 
 ### Dependencies
 
 - Root `[workspace.dependencies]`: `bcode`, `bcode_bundled_plugins`, `bcode_session_bridge`, `bcode_session_bridge_embedded`, `bcode_session_bridge_runtime` as path dependencies on `../bcode/packages/...`.
 - Root `[patch.crates-io]`: bcode resolves bmux/MoosicBox/sshenv crates from crates.io and redirects them with its own patch table, which does not propagate. bproc repeats bcode's table (git master), which also unifies with bproc's own git `bmux_*` dependencies.
-- `bproc` features: `assistant` (default), `embedded-bcode` (default), `assistant-openai` (default), `assistant-bedrock`. Without `assistant`, a stub module reports that the build has no assistant.
+- `bproc` features: `assistant` and `embedded-bcode` (both default). The embedded bcode bundles bcode's standard plugins, model providers included. Without `assistant`, the panel reports that the build has no assistant.
 
 ### Runtime wiring (`tui_runtime.rs`)
 
-- `Message::Assistant(AssistantMsg)`; attach + register via `Command::concurrent`; `Attached::serve` as `Subscription` key `"assistant"`.
+- `Message::Assistant(AssistantMsg)`. bcode's bridge and daemon run on Tokio while the TUI runs on switchy_async, so every bcode call runs as a task on a captured Tokio handle and comes back as a message; bridge events are pumped through a `Subscription` (a new key per connection).
+- Connecting is lazy: the first time the panel is shown. A message sent while connecting is queued, and the conversation is created on the first message (one conversation per session; Ctrl+N starts a new one).
 - Host queries are answered synchronously in `update()` from `explorer.store` (never blocking), except deep detail (`detail::collect`, via `spawn_blocking` + `Command::replace`).
 - Actions go out as `UiRequest::Action` with a request id; the matching `Message::Report` answers the pending `ActionRequest` (`pending_actions: BTreeMap<u64, ActionRequest>`). Throttles go through `Effect::Apply`/`Effect::Remove`; watch rules through the existing watch engine and `UiRequest::SaveSettings`.
 - `shutdown_embedded(5s)` on exit, alongside the `ExitSignals` cleanup.
@@ -70,31 +72,37 @@ Read-only (bcode does not ask by default):
 | `list_screen`                                         | Screen, filter, sort, selection, paused state.                                                                                                                                 |
 | `system_diagnostics {probe}`                          | Fixed allowlist: macOS `vm_stat`, `memory_pressure`, `pmset -g therm`, `iostat`; Linux `/proc/pressure/*`, `vmstat`, `iostat`.                                                |
 
-Navigate (read-only class; UI only): `set_filter`, `set_sort`, `select_process`, `switch_screen`, `open_detail`, `export`.
+Navigate (read-only class; UI only): `set_filter`, `set_sort`, `select_process`, `switch_screen`, `open_detail`. (`export`, which writes a file, comes with Phase 3.)
 
-Mutating (bcode asks):
+Process actions (Phase 2) are split so that approval always covers exact processes:
 
-| Tool                                                        | Risk                                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------- |
-| `signal_processes {targets \| filter, signal, include_children}` | Destructive for TERM/KILL/STOP; Setup for CONT/HUP/INT/USR* |
-| `renice`, `set_affinity` (Linux)                            | Setup                                                   |
-| `throttle_process`, `remove_throttle`                       | Setup                                                   |
-| `add_watch_rule`, `remove_watch_rule`                       | Setup; a rule whose action signals is Destructive       |
+| Tool                                                                   | Class       | Does                                                                                                   |
+| ---------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
+| `plan_action {action, pids \| filter, include_children, confirm_large}` | read_only   | Resolves targets to `{pid, start_time}` now, drops protected ones, enforces caps, returns `plan_id`.    |
+| `apply_plan {plan_id}`                                                 | mutating    | Renice, affinity (Linux), and the signals CONT/USR1/USR2.                                               |
+| `apply_destructive_plan {plan_id}`                                     | mutating    | TERM, KILL, HUP, INT, QUIT, STOP. bproc never offers "always" for it.                                  |
+
+`action` is `{"kind": "signal", "signal": "term"}`, `{"kind": "renice", "nice": 10}`, or
+`{"kind": "affinity", "cpus": [0, 1]}`. Splitting the apply tool by risk keeps an
+"always allow" given to a renice from ever covering a kill.
+
+Later (Phase 3), also mutating: `throttle_process`, `remove_throttle`, `add_watch_rule`,
+`remove_watch_rule` (a rule whose action signals counts as destructive).
 
 ## Safety
 
-1. **Frozen targets.** A mutating tool first sends `HostQuery::Preview`; the host resolves the filter or pid list to `ProcessKey`s and the permission question lists exactly those. On approval only those keys are acted on, each re-verified by `actions::execute` (start time), so reused PIDs are skipped. The filter is never re-evaluated after approval.
+1. **Frozen targets.** `plan_action` resolves the filter or pid list to `ProcessKey`s and keeps the plan in the session (`bproc/src/assistant/plans.rs`; single use, five-minute expiry, 16 kept). bproc writes the permission card for the apply call from the plan, so the user sees the exact processes ("SIGTERM (terminate) → bcode-git (123), …"). On approval only those keys are acted on, each re-verified by `actions::execute` (start time), so reused PIDs are skipped. The filter is never re-evaluated after approval. The plan lives in the session, so the action runs without the request ids on `ActionReport` that the plan originally called for.
 2. **Protected processes** (`procs::safety`, moved out of `ui::explorer`): PIDs 0/1 (and 2 on Linux), bproc itself (which hosts the embedded bcode), its parent and ancestors (the terminal). The host refuses them with an error the model can read.
-3. **Large batches.** More than 50 targets requires `confirm_large: true` from the model and still asks. With `confirm-destructive = "bcode-and-bproc"`, bproc's `SignalDialog` (second press for large trees) is shown after bcode approves.
+3. **Large batches.** More than 50 targets requires `confirm_large: true` from the model and still asks; more than 500 is refused. With `"confirm_destructive": "bcode_and_bproc"`, bproc asks again in its own card (which bcode never sees) after bcode approves a destructive plan.
 4. **No "always" for destructive actions.** An unanswered question means no.
-5. **Reports reuse the UI path**: report, toast, event log, "Force kill" escalation. The tool result lists successes, failures, and permission errors; escalating to KILL is a new call that asks again.
+5. **Reports reuse the UI path**: `ExplorerState::apply_report` (toast, event log, "Force kill" escalation). The tool result lists successes and failures and, after a terminating signal, the targets still running three seconds later; escalating to KILL is a new plan that asks again.
 6. **Root.** Allowed by default (`allow-root = true`) with a warning indicator; bcode's store and credentials come from the invoking user's home (`sudo_invoker`). The `bproc.ops` profile has no bcode shell or edit tools unless `assistant.shell = true`.
 7. **Privacy.** `share-cmdline: redacted` (default; strips `--token=`, `password`, `secret`, `key=`, ...) / `always` / `never`. Environment variables are never sent. Credential variables are removed from the embedded runtime (`remove-env`).
 
 ## UI
 
 - Shared `assistant::view` widget: transcript from `SessionView` (port of bdata's `feed.rs`), tool cards, permission cards, input line (`bmux_text_edit`).
-- Hosted as `Screen::Assistant` (fourth tab) and as a dock panel beside the table using the dock layout; focus moves in and out of the dock (`a` toggles/focuses, `esc` stops a turn or returns focus).
+- Hosted as `Screen::Assistant` (fourth tab, key `4`) and as a dock panel beside the table (right when the terminal is at least 90 columns wide, else bottom). `a` docks and focuses it, focuses it when docked, and hides it when focused; clicking elsewhere returns the keyboard to the table. In the panel: Enter sends, Esc stops a running turn (else leaves), Ctrl+N starts a new conversation, PgUp/PgDn and the wheel scroll.
 - Permission card keys: `y`/enter allow, `a` always (hidden for destructive), `d` never, `n`/esc deny. When the assistant is not visible, a toast with the `!` action jumps to it.
 - Root indicator: status-line badge and chat banner.
 - Context blocks per turn: stored — screen, filter, sort, short system summary, selected process; request-only — the selected process's command line (subject to `share-cmdline`).
@@ -108,15 +116,14 @@ New `assistant` section in `Config` (`#[serde(default)]`, so existing files load
   "enabled": true,
   "runtime": "auto",
   "bcode": null,
-  "allow-root": true,
+  "allow_root": true,
   "shell": false,
-  "confirm-destructive": "bcode",
-  "share-cmdline": "redacted",
-  "max-tool-rounds": null
+  "confirm_destructive": "bcode",
+  "share_cmdline": "redacted"
 }
 ```
 
-Plus `--bcode <path>` and `BCODE_BIN` (precedence: flag, env, config), editable policies in the F2 settings overlay.
+`BCODE_BIN` outranks `bcode`. Editing these in the F2 settings overlay is Phase 5. `shell` and `confirm_destructive` take effect in Phases 5 and 2.
 
 ## Headless: `bproc ask`
 

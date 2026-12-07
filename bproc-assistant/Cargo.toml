@@ -7,22 +7,35 @@ description = "bcode-powered assistant for bproc"
 license = "MIT"
 
 [dependencies]
-bcode = { workspace = true, features = ["config", "embedded-plugins"] }
-bcode_bundled_plugins = { workspace = true }
+bcode_bundled_plugins = { workspace = true, optional = true }
 bcode_session_bridge = { workspace = true }
 bcode_session_bridge_embedded = { workspace = true, optional = true }
 bcode_session_bridge_runtime = { workspace = true }
 log = "0.4.28"
+schemars = { version = "1.2.1", default-features = false, features = [
+  "derive",
+  "std",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0.12"
+tokio = { version = "1", features = ["process", "rt", "sync", "time"] }
+# Only its `log` feature is used: bcode's bridge runtime and daemon report
+# through `tracing`, and without a subscriber those events become `log`
+# records in bproc's log.
+tracing = { version = "0.1", features = ["log"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "macros", "rt-multi-thread"] }
 
 [features]
-default = ["embedded-bcode", "openai"]
+default = ["embedded-bcode"]
 
-# Host bcode's daemon inside bproc, with bcode's standard bundled plugins.
+# Host bcode's daemon inside bproc, with bcode's standard bundled plugins
+# (including the model providers).
 embedded-bcode = [
+  "dep:bcode_bundled_plugins",
   "bcode_bundled_plugins/static-bundled-plugins",
   "dep:bcode_session_bridge_embedded",
+  "tokio/rt-multi-thread",
 ]
-
-# Bundled bcode provider plugins for the in-process SDK.
-bedrock = ["bcode/static-bundled-bedrock-provider-plugin"]
-openai = ["bcode/static-bundled-openai-compatible-provider-plugin"]

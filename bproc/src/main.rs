@@ -1,3 +1,5 @@
+#[cfg(feature = "assistant")]
+mod assistant;
 mod backends;
 mod cli;
 mod config;

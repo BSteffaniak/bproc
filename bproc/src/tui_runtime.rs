@@ -418,6 +418,8 @@ enum Message {
     /// SIGTERM / SIGHUP arrived: leave through the normal exit path so the
     /// terminal is restored and throttles are removed.
     ExitSignal(&'static str),
+    #[cfg(feature = "assistant")]
+    Assistant(Box<crate::assistant::AssistantMsg>),
 }
 struct Application {
     app: AppState,
@@ -437,6 +439,11 @@ struct Application {
     detail_in_flight: Option<crate::procs::ProcessKey>,
     /// Identity of the process the throttle dialog was opened for.
     throttle_target: Option<crate::procs::ProcessKey>,
+    #[cfg(feature = "assistant")]
+    assistant: crate::assistant::AssistantSession,
+    /// Bridge event subscriptions started (each connection gets a new key).
+    #[cfg(feature = "assistant")]
+    assistant_subscriptions: u64,
 }
 impl Application {
     /// Route a service / legacy notice: failures become error toasts,
@@ -534,6 +541,13 @@ impl Application {
         use ui::explorer::{LegacyRequest, UiRequest};
         for request in self.app.explorer.take_requests() {
             match request {
+                #[cfg(feature = "assistant")]
+                UiRequest::Assistant(request) => {
+                    let step = self.assistant.request(request, &mut self.app.explorer);
+                    self.assistant_step(step, update);
+                }
+                #[cfg(not(feature = "assistant"))]
+                UiRequest::Assistant(_) => {}
                 UiRequest::Action(action) => {
                     let names: std::collections::HashMap<_, _> = action
                         .targets()
@@ -737,6 +751,34 @@ impl Application {
             return true;
         }
         false
+    }
+    /// Queue the assistant's work and pump a new connection's events.
+    #[cfg(feature = "assistant")]
+    fn assistant_step(&mut self, step: crate::assistant::Step, update: &mut Update<Message>) {
+        for task in step.tasks {
+            update.commands.push(Command::concurrent(async move {
+                task.await
+                    .map(|message| Message::Assistant(Box::new(message)))
+            }));
+        }
+        if let Some(mut events) = step.subscribe {
+            self.assistant_subscriptions += 1;
+            update.subscriptions.push(Subscription::new(
+                SubscriptionKey::new(format!("assistant-{}", self.assistant_subscriptions)),
+                move |sender| async move {
+                    while let Some(event) = events.recv().await {
+                        let message = crate::assistant::AssistantMsg::Event(event);
+                        if sender
+                            .send(Message::Assistant(Box::new(message)))
+                            .await
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                },
+            ));
+        }
     }
     fn effect(&mut self, effect: Effect, update: &mut Update<Message>) -> Result<()> {
         // Bound accepted-but-unconsumed receipts as well as the service's FIFO.
@@ -967,6 +1009,18 @@ impl Program for Application {
             RuntimeEvent::Message(Message::MonitorClosed) => {
                 anyhow::bail!("monitor update channel closed")
             }
+            #[cfg(feature = "assistant")]
+            RuntimeEvent::Message(Message::Assistant(message)) => {
+                let env = crate::assistant::host::HostEnv {
+                    settings: &self.config.assistant,
+                    throttles: &self.throttles,
+                };
+                let step = self
+                    .assistant
+                    .message(*message, &mut self.app.explorer, &env);
+                self.assistant_step(step, &mut update);
+                self.drain_explorer(&mut update)?;
+            }
             RuntimeEvent::Message(Message::ExitSignal(name)) => {
                 log::info!("{name} received; exiting");
                 update.lifecycle = Lifecycle::Exit;
@@ -1093,6 +1147,19 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         save,
         socket_mapper,
     );
+    let mut app = app;
+    #[cfg(feature = "assistant")]
+    let assistant = crate::assistant::AssistantSession::new(
+        tokio::runtime::Handle::current(),
+        config.assistant.clone(),
+        &mut app.explorer,
+    );
+    #[cfg(not(feature = "assistant"))]
+    {
+        app.explorer.assistant.availability = ui::explorer::assistant::Availability::Unavailable(
+            "This bproc was built without the assistant (cargo feature \"assistant\")".into(),
+        );
+    }
     let program = Application {
         app,
         config,
@@ -1109,6 +1176,10 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         collector: Some(collector.commands.clone()),
         detail_in_flight: None,
         throttle_target: None,
+        #[cfg(feature = "assistant")]
+        assistant,
+        #[cfg(feature = "assistant")]
+        assistant_subscriptions: 0,
     };
     let terminal = bmux_tui::terminal::Terminal::new(
         std::io::stdout(),
@@ -1171,6 +1242,8 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
     // producer blocked in blocking_send against a full bounded queue.
     drop(output.program.monitor.take());
     drop(output.program.procs.take());
+    #[cfg(feature = "assistant")]
+    let assistant_stopped = output.program.assistant.shutdown();
     let collector_shutdown = tokio::task::spawn_blocking(move || collector.shutdown());
     let shutdown = output
         .program
@@ -1196,6 +1269,8 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         Err(error) => Err(anyhow::anyhow!("monitor join task: {error}")),
     };
     let _ = collector_shutdown.await;
+    #[cfg(feature = "assistant")]
+    assistant_stopped.await;
     drop(output);
     let restoration = guard.leave();
     let mut failures = Vec::new();
@@ -1292,8 +1367,22 @@ mod tests {
         }
     }
     fn application() -> Application {
+        // Mutated only to set up the assistant.
+        #[cfg_attr(not(feature = "assistant"), allow(unused_mut))]
+        let mut app = AppState::new();
+        #[cfg(feature = "assistant")]
+        let assistant = {
+            // Tests are synchronous; the assistant's work needs a Tokio handle.
+            static TOKIO: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
+            let tokio = TOKIO.get_or_init(|| tokio::runtime::Runtime::new().expect("tokio"));
+            crate::assistant::AssistantSession::new(
+                tokio.handle().clone(),
+                config::AssistantSettings::default(),
+                &mut app.explorer,
+            )
+        };
         Application {
-            app: AppState::new(),
+            app,
             config: config::Config::default(),
             backend: Some(backend()),
             service: Service::disconnected_for_test(),
@@ -1308,6 +1397,10 @@ mod tests {
             collector: None,
             detail_in_flight: None,
             throttle_target: None,
+            #[cfg(feature = "assistant")]
+            assistant,
+            #[cfg(feature = "assistant")]
+            assistant_subscriptions: 0,
         }
     }
     /// Text of the newest error toast (service failures are toasts now).

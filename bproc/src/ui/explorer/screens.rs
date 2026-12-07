@@ -1140,7 +1140,7 @@ pub fn handle_key(state: &mut ExplorerState, key: &KeyStroke) -> Outcome {
     match state.screen {
         Screen::Events => handle_events_key(state, key),
         Screen::Watches => handle_watches_key(state, key),
-        Screen::Processes => Outcome::Ignored,
+        Screen::Processes | Screen::Assistant => Outcome::Ignored,
     }
 }
 
@@ -1148,7 +1148,7 @@ pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
     match state.screen {
         Screen::Events => handle_events_mouse(state, click),
         Screen::Watches => handle_watches_mouse(state, click),
-        Screen::Processes => Outcome::Ignored,
+        Screen::Processes | Screen::Assistant => Outcome::Ignored,
     }
 }
 

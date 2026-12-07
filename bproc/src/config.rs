@@ -68,6 +68,81 @@ pub struct Config {
     /// one instead of discarding the whole file.
     #[serde(default, deserialize_with = "lenient_vec")]
     pub watch_rules: Vec<crate::procs::watch::WatchRule>,
+
+    /// The AI assistant (see docs/assistant.md). Kept on save even by builds
+    /// without the assistant.
+    #[serde(default, deserialize_with = "lenient")]
+    pub assistant: AssistantSettings,
+}
+
+/// Which bcode serves the assistant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AssistantRuntime {
+    /// An installed bcode named by `bcode` or BCODE_BIN, otherwise the one
+    /// embedded in bproc.
+    #[default]
+    Auto,
+    /// The bcode embedded in bproc.
+    Embedded,
+    /// An installed bcode.
+    Installed,
+}
+
+/// How the selected process's command line reaches the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareCmdline {
+    /// With secret-looking values (`--token=…`, URL passwords) removed.
+    #[default]
+    Redacted,
+    /// As is.
+    Always,
+    /// Never; the model sees names only.
+    Never,
+}
+
+/// Where destructive assistant actions (TERM, KILL, STOP) are approved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfirmDestructive {
+    /// bcode's permission question in the chat.
+    #[default]
+    Bcode,
+    /// bcode's question, then bproc's own signal dialog.
+    BcodeAndBproc,
+}
+
+/// Persisted assistant preferences. Every field has a default so older
+/// config files keep loading.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AssistantSettings {
+    pub enabled: bool,
+    pub runtime: AssistantRuntime,
+    /// Path of an installed bcode (BCODE_BIN takes precedence).
+    pub bcode: Option<String>,
+    /// Allow the assistant while bproc runs as root (shown with a warning).
+    pub allow_root: bool,
+    /// Offer bcode's shell tool to the assistant (still gated by bcode's
+    /// permission rules).
+    pub shell: bool,
+    pub confirm_destructive: ConfirmDestructive,
+    pub share_cmdline: ShareCmdline,
+}
+
+impl Default for AssistantSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            runtime: AssistantRuntime::Auto,
+            bcode: None,
+            allow_root: true,
+            shell: false,
+            confirm_destructive: ConfirmDestructive::Bcode,
+            share_cmdline: ShareCmdline::Redacted,
+        }
+    }
 }
 
 /// Deserialize `T`, falling back to its default when the value does not fit
@@ -242,6 +317,7 @@ impl Default for Config {
             traffic_view_mode: None,   // Use default (All) if not set
             explorer: ExplorerSettings::default(),
             watch_rules: Vec::new(),
+            assistant: AssistantSettings::default(),
         }
     }
 }
