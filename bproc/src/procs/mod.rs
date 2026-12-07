@@ -9,6 +9,7 @@ pub mod filter;
 pub mod history;
 pub mod model;
 pub mod platform;
+pub mod safety;
 pub mod store;
 pub mod tree;
 pub mod watch;

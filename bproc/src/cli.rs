@@ -768,7 +768,7 @@ async fn watch(args: &WatchArgs) -> Result<()> {
             announced = true;
         }
         let firings =
-            crate::ui::explorer::guard_firings(engine.evaluate(&evaluate, &store), &store);
+            crate::procs::safety::guard_firings(engine.evaluate(&evaluate, &store), &store);
         for firing in firings {
             println!(
                 "[{}] {}",
