@@ -129,6 +129,9 @@ pub enum Hit {
         allow: bool,
         remember: bool,
     },
+    AssistantPick {
+        index: usize,
+    },
     EventRow {
         index: usize,
     },

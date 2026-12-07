@@ -26,7 +26,9 @@ use crate::config::{AssistantRuntime, AssistantSettings, ConfirmDestructive};
 use crate::procs::ProcessKey;
 use crate::procs::actions::ActionReport;
 use crate::ui::explorer::ExplorerState;
-use crate::ui::explorer::assistant::{AssistantRequest, Availability, Entry, EntryKind, Question};
+use crate::ui::explorer::assistant::{
+    AssistantRequest, Availability, Entry, EntryKind, Picker, PickerItem, PickerKind, Question,
+};
 use plans::{Plan, Plans};
 
 /// How long bproc waits for the embedded bcode to stop on exit.
@@ -63,6 +65,8 @@ pub enum AssistantMsg {
     Observed(Result<String, String>),
     /// A request to bcode failed.
     Failed(String),
+    /// Choices for the panel's picker.
+    Picker(Picker),
     /// A plan was applied; answer `request` and show `report`.
     Applied {
         request: HostRequest,
@@ -110,6 +114,7 @@ pub fn attach_options(settings: &AssistantSettings) -> (AttachOptions, Runtime) 
         },
         remove_env: PRIVATE_ENV.iter().map(|name| (*name).to_string()).collect(),
         directory: None,
+        shell: settings.shell,
     };
     let runtime = match settings.runtime {
         AssistantRuntime::Auto => Runtime::Auto,
@@ -130,6 +135,8 @@ pub struct AssistantSession {
     /// Messages waiting for the connection or the conversation.
     queued: Vec<(String, Vec<ContextBlock>)>,
     plans: Plans,
+    /// Model for new turns (`provider/model`); bcode's default when `None`.
+    model: Option<String>,
     /// A plan bcode approved, waiting for bproc's own confirmation.
     confirming: Option<(HostRequest, Box<Plan>, Question)>,
 }
@@ -143,6 +150,7 @@ impl AssistantSession {
     ) -> Self {
         let root = host::is_root();
         explorer.assistant.root = root;
+        explorer.assistant.model = settings.model.clone();
         if !settings.enabled {
             explorer.assistant.availability = Availability::Unavailable(
                 "The assistant is turned off (\"assistant\": {\"enabled\": false} in bproc's config)"
@@ -154,6 +162,7 @@ impl AssistantSession {
                     .into(),
             );
         }
+        let model = settings.model.clone();
         Self {
             tokio,
             settings,
@@ -163,6 +172,7 @@ impl AssistantSession {
             creating: false,
             queued: Vec::new(),
             plans: Plans::default(),
+            model,
             confirming: None,
         }
     }
@@ -252,6 +262,93 @@ impl AssistantSession {
                         .map(|error| AssistantMsg::Failed(error.to_string()))
                 }))
             }
+            AssistantRequest::ListModels => {
+                let Some(attached) = self.attached.clone() else {
+                    explorer.flash("The assistant is still connecting; try again in a moment");
+                    return Step::default();
+                };
+                let current = self.model.clone();
+                Step::task(self.spawn(async move {
+                    Some(match attached.models().await {
+                        Ok(models) => {
+                            let items: Vec<PickerItem> = models
+                                .iter()
+                                .map(|model| PickerItem {
+                                    id: bproc_assistant::model_spec(model),
+                                    label: model
+                                        .display_name
+                                        .clone()
+                                        .unwrap_or_else(|| model.model.clone()),
+                                    detail: bproc_assistant::model_spec(model),
+                                })
+                                .collect();
+                            let selected = current
+                                .and_then(|current| {
+                                    items.iter().position(|item| item.id == current)
+                                })
+                                .unwrap_or(0);
+                            AssistantMsg::Picker(Picker {
+                                kind: PickerKind::Model,
+                                items,
+                                selected,
+                            })
+                        }
+                        Err(error) => {
+                            AssistantMsg::Failed(format!("Could not list models: {error}"))
+                        }
+                    })
+                }))
+            }
+            AssistantRequest::ListConversations => {
+                let Some(attached) = self.attached.clone() else {
+                    explorer.flash("The assistant is still connecting; try again in a moment");
+                    return Step::default();
+                };
+                Step::task(self.spawn(async move {
+                    Some(match attached.conversations(30).await {
+                        Ok(sessions) => AssistantMsg::Picker(Picker {
+                            kind: PickerKind::Conversation,
+                            items: sessions
+                                .into_iter()
+                                .map(|session| PickerItem {
+                                    label: session
+                                        .title
+                                        .filter(|title| !title.trim().is_empty())
+                                        .unwrap_or_else(|| "(untitled)".into()),
+                                    detail: since(session.updated_at_ms),
+                                    id: session.id,
+                                })
+                                .collect(),
+                            selected: 0,
+                        }),
+                        Err(error) => {
+                            AssistantMsg::Failed(format!("Could not list conversations: {error}"))
+                        }
+                    })
+                }))
+            }
+            AssistantRequest::PickModel(model) => {
+                explorer.flash(format!("Assistant model: {model}"));
+                explorer.assistant.model = Some(model.clone());
+                self.model = Some(model);
+                Step::default()
+            }
+            AssistantRequest::Resume(session) => {
+                if self.session.as_deref() == Some(session.as_str()) {
+                    return Step::default();
+                }
+                self.session = Some(session);
+                self.observation = None;
+                self.queued.clear();
+                self.confirming = None;
+                let panel = &mut explorer.assistant;
+                panel.entries.clear();
+                panel.busy = false;
+                panel.question = None;
+                panel.usage = None;
+                panel.scroll = 0;
+                self.observe_again()
+            }
             AssistantRequest::NewConversation => {
                 self.session = None;
                 self.observation = None;
@@ -327,9 +424,10 @@ impl AssistantSession {
         for (text, context) in std::mem::take(&mut self.queued) {
             let attached = attached.clone();
             let session = session.clone();
+            let model = self.model.clone();
             step.tasks.push(self.spawn(async move {
                 attached
-                    .submit(&session, &text, context)
+                    .submit(&session, &text, context, model.as_deref())
                     .await
                     .err()
                     .map(|error| AssistantMsg::Failed(error.to_string()))
@@ -387,6 +485,10 @@ impl AssistantSession {
                 Step::default()
             }
             AssistantMsg::Event(event) => self.event(event, explorer, env),
+            AssistantMsg::Picker(picker) => {
+                explorer.assistant.picker = Some(picker);
+                Step::default()
+            }
             AssistantMsg::Applied {
                 request,
                 plan,
@@ -665,5 +767,16 @@ impl AssistantSession {
                 })
                 .await;
         }
+    }
+}
+
+/// "5m ago" for a time in milliseconds since the epoch.
+fn since(at_ms: u64) -> String {
+    let secs = crate::procs::model::now_ms().saturating_sub(at_ms) / 1000;
+    match secs {
+        0..60 => "just now".into(),
+        60..3600 => format!("{}m ago", secs / 60),
+        3600..86_400 => format!("{}h ago", secs / 3600),
+        _ => format!("{}d ago", secs / 86_400),
     }
 }

@@ -111,7 +111,7 @@ Export stays a user action for now.
 ## UI
 
 - Shared `assistant::view` widget: transcript from `SessionView` (port of bdata's `feed.rs`), tool cards, permission cards, input line (`bmux_text_edit`).
-- Hosted as `Screen::Assistant` (fourth tab, key `4`) and as a dock panel beside the table (right when the terminal is at least 90 columns wide, else bottom). `a` docks and focuses it, focuses it when docked, and hides it when focused; clicking elsewhere returns the keyboard to the table. In the panel: Enter sends, Esc stops a running turn (else leaves), Ctrl+N starts a new conversation, PgUp/PgDn and the wheel scroll.
+- Hosted as `Screen::Assistant` (fourth tab, key `4`) and as a dock panel beside the table (right when the terminal is at least 90 columns wide, else bottom). `a` docks and focuses it, focuses it when docked, and hides it when focused; clicking elsewhere returns the keyboard to the table. In the panel: Enter sends, Esc stops a running turn (else leaves), Ctrl+N starts a new conversation, Ctrl+R resumes an earlier bproc conversation, Ctrl+O picks the model for this session, PgUp/PgDn and the wheel scroll. Pickers replace the transcript: arrow keys or j/k move, Enter or a click picks, and Esc closes.
 - Permission card keys: `y`/enter allow, `a` always (hidden for destructive), `d` never, `n`/esc deny. When the assistant is not visible, a toast with the `!` action jumps to it.
 - Root indicator: status-line badge and chat banner.
 - Context blocks per turn: stored — screen, filter, sort, short system summary, selected process; request-only — the selected process's command line (subject to `share-cmdline`).
@@ -128,11 +128,12 @@ New `assistant` section in `Config` (`#[serde(default)]`, so existing files load
   "allow_root": true,
   "shell": false,
   "confirm_destructive": "bcode",
-  "share_cmdline": "redacted"
+  "share_cmdline": "redacted",
+  "model": null
 }
 ```
 
-`BCODE_BIN` outranks `bcode`. Editing these in the F2 settings overlay is Phase 5. `shell` and `confirm_destructive` take effect in Phases 5 and 2.
+`BCODE_BIN` outranks `bcode`. `model` (`provider/model`) is the default for new turns; Ctrl+O changes it for the session only, and `bproc ask --model` for one question. `shell` adds bcode's `shell.run` to the `bproc.ops` profile, with an instruction to prefer bproc's tools. bcode still asks before each shell command, as its policy says.
 
 ## Headless: `bproc ask`
 

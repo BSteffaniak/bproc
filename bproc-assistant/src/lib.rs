@@ -22,8 +22,8 @@ use bcode_session_bridge::models::{ContextBlock, bounded_text};
 use tokio::sync::oneshot;
 
 pub use attached::{
-    ActiveRuntime, AttachError, AttachOptions, Attached, AttachedEvent, Runtime, attach,
-    embedded_available, profile, shutdown_embedded,
+    ActiveRuntime, AttachError, AttachOptions, Attached, AttachedEvent, Runtime, SHELL_TOOL,
+    attach, embedded_available, model_choice, model_spec, profile, shutdown_embedded,
 };
 pub use bcode_session_bridge::BridgeEvents;
 pub use bcode_session_bridge::models as bridge;

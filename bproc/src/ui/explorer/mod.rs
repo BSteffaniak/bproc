@@ -622,7 +622,10 @@ impl ExplorerState {
             }
             if !matches!(
                 hit,
-                Hit::AssistantBody | Hit::AssistantInput | Hit::AssistantAnswer { .. }
+                Hit::AssistantBody
+                    | Hit::AssistantInput
+                    | Hit::AssistantAnswer { .. }
+                    | Hit::AssistantPick { .. }
             ) {
                 self.assistant.focused = false;
             }
@@ -655,9 +658,10 @@ impl ExplorerState {
             | Hit::DetailBody
             | Hit::DetailRow { .. }
             | Hit::ProcessLink { .. } => detail_panel::handle_mouse(self, &click),
-            Hit::AssistantBody | Hit::AssistantInput | Hit::AssistantAnswer { .. } => {
-                assistant::handle_mouse(self, &click)
-            }
+            Hit::AssistantBody
+            | Hit::AssistantInput
+            | Hit::AssistantAnswer { .. }
+            | Hit::AssistantPick { .. } => assistant::handle_mouse(self, &click),
             Hit::ScreenBody
             | Hit::EventRow { .. }
             | Hit::WatchRow { .. }

@@ -33,6 +33,49 @@ pub enum AssistantRequest {
         allow: bool,
         remember: bool,
     },
+    /// List the models to choose from (Ctrl+O).
+    ListModels,
+    /// List earlier conversations to resume (Ctrl+R).
+    ListConversations,
+    /// Use this model (`provider/model`) from the next message on.
+    PickModel(String),
+    /// Continue this earlier conversation.
+    Resume(String),
+}
+
+/// What a [`Picker`] chooses.
+// Constructed only by the assistant runtime, absent without the feature.
+#[cfg_attr(not(feature = "assistant"), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickerKind {
+    Model,
+    Conversation,
+}
+
+/// A choice shown in place of the transcript.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PickerItem {
+    pub id: String,
+    pub label: String,
+    pub detail: String,
+}
+
+/// A list to choose from: models or earlier conversations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picker {
+    pub kind: PickerKind,
+    pub items: Vec<PickerItem>,
+    pub selected: usize,
+}
+
+impl Picker {
+    fn choose(&self) -> Option<AssistantRequest> {
+        let item = self.items.get(self.selected)?;
+        Some(match self.kind {
+            PickerKind::Model => AssistantRequest::PickModel(item.id.clone()),
+            PickerKind::Conversation => AssistantRequest::Resume(item.id.clone()),
+        })
+    }
 }
 
 // Constructed only by the assistant runtime, absent without the feature.
@@ -127,6 +170,8 @@ pub struct AssistantPanel {
     pub root: bool,
     /// Model and usage, for the title.
     pub model: Option<String>,
+    /// Models or conversations to choose from, shown over the transcript.
+    pub picker: Option<Picker>,
     pub usage: Option<String>,
     /// Lines the transcript wrapped to at the last draw, for paging.
     last_height: usize,
@@ -207,9 +252,42 @@ pub fn handle_key(state: &mut ExplorerState, key: &KeyStroke) -> Outcome {
         // Everything else waits for the answer.
         return Outcome::Consumed;
     }
+    if let Some(picker) = &mut state.assistant.picker {
+        let last = picker.items.len().saturating_sub(1);
+        match key.key {
+            KeyCode::Up | KeyCode::Char('k') => picker.selected = picker.selected.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => picker.selected = (picker.selected + 1).min(last),
+            KeyCode::Home => picker.selected = 0,
+            KeyCode::End => picker.selected = last,
+            KeyCode::Enter => {
+                let choice = picker.choose();
+                state.assistant.picker = None;
+                if let Some(choice) = choice {
+                    state.request(UiRequest::Assistant(choice));
+                }
+            }
+            KeyCode::Escape => state.assistant.picker = None,
+            _ => {}
+        }
+        return Outcome::Consumed;
+    }
     if m.ctrl && key.key == KeyCode::Char('n') {
         state.assistant.scroll = 0;
         state.request(UiRequest::Assistant(AssistantRequest::NewConversation));
+        return Outcome::Consumed;
+    }
+    if m.ctrl && matches!(key.key, KeyCode::Char('o') | KeyCode::Char('r')) {
+        if let Availability::Unavailable(reason) = &state.assistant.availability {
+            let reason = reason.clone();
+            state.flash(reason);
+            return Outcome::Consumed;
+        }
+        state.assistant_start();
+        state.request(UiRequest::Assistant(if key.key == KeyCode::Char('o') {
+            AssistantRequest::ListModels
+        } else {
+            AssistantRequest::ListConversations
+        }));
         return Outcome::Consumed;
     }
     match key.key {
@@ -278,7 +356,20 @@ pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
     } else if click.is_left() {
         state.assistant.focused = true;
         state.search.focused = false;
-        if let Hit::AssistantAnswer { allow, remember } = *click.hit
+        if let Hit::AssistantPick { index } = *click.hit
+            && let Some(picker) = &mut state.assistant.picker
+        {
+            if picker.selected == index || click.double {
+                picker.selected = index;
+                let choice = picker.choose();
+                state.assistant.picker = None;
+                if let Some(choice) = choice {
+                    state.request(UiRequest::Assistant(choice));
+                }
+            } else {
+                picker.selected = index;
+            }
+        } else if let Hit::AssistantAnswer { allow, remember } = *click.hit
             && let Some(question) = state.assistant.question.take()
         {
             state.request(UiRequest::Assistant(AssistantRequest::Answer {
@@ -408,6 +499,59 @@ fn status_text(panel: &AssistantPanel) -> Option<(String, Style)> {
     }
 }
 
+/// The picker's items, one per line, scrolled to keep the selection shown.
+fn draw_picker(frame: &mut Frame<'_, '_, '_>, area: Rect, picker: &Picker) {
+    let title = match picker.kind {
+        PickerKind::Model => "Choose a model",
+        PickerKind::Conversation => "Resume a conversation",
+    };
+    let width = area.width as usize;
+    frame.text(
+        Rect::new(area.x, area.y, area.width, 1),
+        &truncate(title, width),
+        theme::bold(),
+    );
+    let rows = area.height.saturating_sub(1) as usize;
+    if rows == 0 {
+        return;
+    }
+    if picker.items.is_empty() {
+        frame.text(
+            Rect::new(area.x, area.y + 1, area.width, 1),
+            &truncate("Nothing to choose from.", width),
+            theme::dim(),
+        );
+        return;
+    }
+    let first = picker.selected.saturating_sub(rows.saturating_sub(1));
+    for (row, (index, item)) in picker
+        .items
+        .iter()
+        .enumerate()
+        .skip(first)
+        .take(rows)
+        .enumerate()
+    {
+        let rect = Rect::new(area.x, area.y + 1 + row as u16, area.width, 1);
+        let style = if index == picker.selected {
+            theme::selected()
+        } else {
+            theme::base()
+        };
+        let text = if item.detail.is_empty() {
+            item.label.clone()
+        } else {
+            format!("{}  {}", item.label, item.detail)
+        };
+        frame.line_bg(
+            rect,
+            &Line::from_spans(vec![Span::styled(truncate(&text, width), style)]),
+            style,
+        );
+        frame.hit(rect, Hit::AssistantPick { index });
+    }
+}
+
 pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState) {
     if area.width < 4 || area.height < 3 {
         return;
@@ -454,8 +598,10 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState
         "answer the question above"
     } else if panel.busy {
         "Esc stop"
+    } else if panel.picker.is_some() {
+        "↑↓ choose · Enter pick · Esc close"
     } else if focused {
-        "Enter send · Ctrl+N new · Esc leave"
+        "Enter send · Ctrl+N new · Ctrl+R history · Ctrl+O model · Esc leave"
     } else {
         "a or click to type"
     };
@@ -536,6 +682,14 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState
     if height == 0 {
         return;
     }
+    if let Some(picker) = &panel.picker {
+        draw_picker(
+            frame,
+            Rect::new(inner.x, top, inner.width, height as u16),
+            picker,
+        );
+        return;
+    }
     let mut lines = transcript(panel, width);
     if let Some((text, style)) = status_text(panel) {
         if !lines.is_empty() {
@@ -593,6 +747,42 @@ mod tests {
 
     fn key(code: KeyCode) -> KeyStroke {
         KeyStroke::simple(code)
+    }
+
+    #[test]
+    fn pickers_choose_with_arrows_and_enter() {
+        let mut state = ExplorerState {
+            screen: Screen::Assistant,
+            ..ExplorerState::default()
+        };
+        let item = |id: &str| PickerItem {
+            id: id.into(),
+            label: id.into(),
+            detail: String::new(),
+        };
+        state.assistant.picker = Some(Picker {
+            kind: PickerKind::Model,
+            items: vec![item("a/one"), item("b/two")],
+            selected: 0,
+        });
+        handle_key(&mut state, &key(KeyCode::Down));
+        handle_key(&mut state, &key(KeyCode::Down));
+        handle_key(&mut state, &key(KeyCode::Enter));
+        assert!(state.assistant.picker.is_none());
+        assert_eq!(
+            state.take_requests(),
+            vec![UiRequest::Assistant(AssistantRequest::PickModel(
+                "b/two".into()
+            ))]
+        );
+        state.assistant.picker = Some(Picker {
+            kind: PickerKind::Conversation,
+            items: vec![item("s1")],
+            selected: 0,
+        });
+        handle_key(&mut state, &key(KeyCode::Escape));
+        assert!(state.assistant.picker.is_none());
+        assert!(state.take_requests().is_empty());
     }
 
     #[test]

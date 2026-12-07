@@ -129,6 +129,8 @@ pub struct AssistantSettings {
     pub shell: bool,
     pub confirm_destructive: ConfirmDestructive,
     pub share_cmdline: ShareCmdline,
+    /// Model for new turns, `provider/model` (bcode's default when unset).
+    pub model: Option<String>,
 }
 
 impl Default for AssistantSettings {
@@ -141,6 +143,7 @@ impl Default for AssistantSettings {
             shell: false,
             confirm_destructive: ConfirmDestructive::Bcode,
             share_cmdline: ShareCmdline::Redacted,
+            model: None,
         }
     }
 }

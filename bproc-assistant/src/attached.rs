@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bcode_session_bridge::models::{
-    AgentProfile, BridgeEvent, BridgeRequest, BridgeResponse, ContextBlock, ModelInfo, Origin,
-    SessionSummary, SessionView, ToolInvocation, ToolOutcome, VersionRange,
+    AgentProfile, BridgeEvent, BridgeRequest, BridgeResponse, ContextBlock, ModelChoice, ModelInfo,
+    Origin, OriginFilter, SessionSummary, SessionView, ToolInvocation, ToolOutcome, VersionRange,
 };
 use bcode_session_bridge::{BridgeClient, BridgeEvents};
 pub use bcode_session_bridge_runtime::{ActiveRuntime, AttachError};
@@ -54,6 +54,8 @@ pub struct AttachOptions {
     /// Working directory of an installed bcode's bridge; bproc's own when
     /// `None`.
     pub directory: Option<PathBuf>,
+    /// Give the assistant bcode's shell tool (`shell.run`) as well.
+    pub shell: bool,
 }
 
 impl AttachOptions {
@@ -119,19 +121,55 @@ pub struct Attached {
     client: BridgeClient,
     claimed: Arc<Mutex<BTreeSet<String>>>,
     runtime: Arc<ActiveRuntime>,
+    shell: bool,
 }
 
-/// The `bproc.ops` agent profile: bcode's `build` agent narrowed to bproc's
-/// tools, with the assistant's instructions.
+/// A model named `provider/model`, or just `model` for the configured
+/// provider.
 #[must_use]
-pub fn profile() -> AgentProfile {
+pub fn model_choice(spec: &str) -> ModelChoice {
+    match spec.split_once('/') {
+        Some((provider, model)) if !provider.is_empty() && !model.is_empty() => ModelChoice {
+            provider: Some(provider.to_string()),
+            model: model.to_string(),
+        },
+        _ => ModelChoice {
+            provider: None,
+            model: spec.to_string(),
+        },
+    }
+}
+
+/// How bproc names `model` (`provider/model`).
+#[must_use]
+pub fn model_spec(model: &ModelInfo) -> String {
+    format!("{}/{}", model.provider, model.model)
+}
+
+/// bcode's shell tool, which `assistant.shell` adds to the profile.
+pub const SHELL_TOOL: &str = "shell.run";
+
+/// The `bproc.ops` agent profile: bcode's `build` agent narrowed to bproc's
+/// tools (and its shell when `shell`), with the assistant's instructions.
+#[must_use]
+pub fn profile(shell: bool) -> AgentProfile {
+    let mut tools: Vec<String> = descriptors().into_iter().map(|tool| tool.name).collect();
+    let mut instructions = crate::instructions(TOOL_PREFIX);
+    if shell {
+        tools.push(SHELL_TOOL.to_string());
+        instructions.push_str(
+            "* The user enabled bcode's shell (shell.run) for anything bproc's tools do not \
+             cover. Prefer bproc's tools; never use the shell to signal or limit processes \
+             (use the plan tools), and keep commands read-only unless the user asks.\n",
+        );
+    }
     AgentProfile {
         id: PROFILE_ID.to_string(),
         name: "bproc".to_string(),
         description: "bproc's assistant: reads the user's processes, system, and screen, and acts on processes with approval".to_string(),
         base_agent: "build".to_string(),
-        instructions: crate::instructions(TOOL_PREFIX),
-        tools: descriptors().into_iter().map(|tool| tool.name).collect(),
+        instructions,
+        tools,
     }
 }
 
@@ -156,13 +194,16 @@ pub async fn attach(
     options: AttachOptions,
     runtime: Runtime,
 ) -> Result<(Attached, BridgeEvents), AttachError> {
+    let shell = options.shell;
     let attached = bcode_session_bridge_runtime::attach(&options.runtime_options(runtime)).await?;
     log::info!(
         "bproc's assistant uses the {} ({})",
         attached.runtime().label(),
         attached.reason()
     );
-    Ok(Attached::wrap(attached))
+    let (mut attached, events) = Attached::wrap(attached);
+    attached.shell = shell;
+    Ok((attached, events))
 }
 
 /// Stop the bcode embedded in bproc, if it runs, waiting up to `wait`.
@@ -208,6 +249,7 @@ impl Attached {
                 client: attached.client,
                 claimed: Arc::new(Mutex::new(BTreeSet::new())),
                 runtime: Arc::new(runtime),
+                shell: false,
             },
             attached.events,
         )
@@ -226,7 +268,7 @@ impl Attached {
     /// * [`AssistantError::Bcode`] when bcode rejects them or is gone.
     pub async fn register(&self) -> Result<(), AssistantError> {
         self.client
-            .register_tools(APP_ID, descriptors(), vec![profile()])
+            .register_tools(APP_ID, descriptors(), vec![profile(self.shell)])
             .await?;
         Ok(())
     }
@@ -277,6 +319,7 @@ impl Attached {
         session_id: &str,
         text: &str,
         context: Vec<ContextBlock>,
+        model: Option<&str>,
     ) -> Result<String, AssistantError> {
         if !lock(&self.claimed).contains(session_id) {
             self.client.claim_session(session_id).await?;
@@ -286,7 +329,7 @@ impl Attached {
             session_id: session_id.to_string(),
             text: text.to_string(),
             context,
-            model: None,
+            model: model.map(model_choice),
             effort: None,
             agent: Some(PROFILE_ID.to_string()),
         };
@@ -333,6 +376,25 @@ impl Attached {
     /// * [`AssistantError::Bcode`] when bcode is gone.
     pub async fn models(&self) -> Result<Vec<ModelInfo>, AssistantError> {
         Ok(self.client.list_models().await?)
+    }
+
+    /// bproc's conversations, most recently updated first.
+    ///
+    /// # Errors
+    ///
+    /// * [`AssistantError::Bcode`] when bcode refuses or is gone.
+    pub async fn conversations(&self, limit: u32) -> Result<Vec<SessionSummary>, AssistantError> {
+        let filter = OriginFilter {
+            app_id: Some(APP_ID.to_string()),
+            context: BTreeMap::new(),
+        };
+        let mut sessions = self
+            .client
+            .list_sessions(Some(filter), None, None, limit)
+            .await?
+            .sessions;
+        sessions.sort_by_key(|session| std::cmp::Reverse(session.updated_at_ms));
+        Ok(sessions)
     }
 
     /// Close the bridge (which drops bproc's tools) and wait briefly.
@@ -492,7 +554,10 @@ mod tests {
 
     #[test]
     fn the_profile_narrows_build_to_bprocs_tools() {
-        let profile = profile();
+        let shelled = profile(true);
+        assert!(shelled.tools.iter().any(|tool| tool == SHELL_TOOL));
+        assert!(shelled.instructions.contains("shell.run"));
+        let profile = profile(false);
         assert_eq!(profile.id, PROFILE_ID);
         assert_eq!(profile.base_agent, "build");
         assert!(
@@ -587,11 +652,14 @@ mod tests {
     async fn turns_go_to_the_ops_profile_and_claim_first() {
         let (attached, _events, frames) = scripted(|_| Vec::new()).await;
         attached.register().await.unwrap();
-        attached.submit("s1", "hi", Vec::new()).await.unwrap();
-        attached.submit("s1", "again", Vec::new()).await.unwrap();
+        attached.submit("s1", "hi", Vec::new(), None).await.unwrap();
+        attached
+            .submit("s1", "again", Vec::new(), Some("anthropic/claude"))
+            .await
+            .unwrap();
         let created = attached.create_conversation(Path::new("/w")).await.unwrap();
         attached
-            .submit(&created.id, "new", Vec::new())
+            .submit(&created.id, "new", Vec::new(), None)
             .await
             .unwrap();
         assert_eq!(

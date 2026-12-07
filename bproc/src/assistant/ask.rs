@@ -38,6 +38,9 @@ pub struct AskArgs {
     /// Seconds of history to collect before asking, so averages mean something
     #[arg(long, value_name = "DURATION", default_value = "3s", value_parser = crate::cli::parse_duration)]
     pub settle: Duration,
+    /// Model, as provider/model (default: the config's, else bcode's)
+    #[arg(long, short, value_name = "MODEL")]
+    pub model: Option<String>,
 }
 
 /// Sampling interval while the question is answered.
@@ -109,7 +112,12 @@ pub async fn run(args: AskArgs) -> Result<()> {
         selection: None,
     };
     attached
-        .submit(&session.id, &args.question.join(" "), context.blocks())
+        .submit(
+            &session.id,
+            &args.question.join(" "),
+            context.blocks(),
+            args.model.as_deref().or(settings.model.as_deref()),
+        )
         .await
         .map_err(|error| anyhow!("{error}"))?;
 

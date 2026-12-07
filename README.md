@@ -18,6 +18,11 @@ bproc is an htop-class process monitor and manager. Every process is listed with
 - An Events timeline (process starts, exits, alerts and actions) and a Watches screen of alert rules. A rule watches a metric such as CPU, memory, RSS, disk, network, threads or fds for a target process, name, command or user. When the condition holds for long enough, the rule logs, notifies or sends a signal.
 - Export of the current view to CSV or JSON.
 
+**Assistant**
+
+- An AI assistant, powered by an embedded bcode, answers questions such as "what is making my computer slow?" from bproc's own data: averaged history, process details, events, and the operating system's read-only pressure, I/O and thermal probes. It can also act on processes: "kill all bcode-git processes", renice, bandwidth limits, and watch rules. Open it as its own screen (`4`) or docked beside the table (`a`), or ask from the shell with `bproc ask`.
+- Every action asks first. Signals go to exact processes, frozen by PID and start time when the assistant plans them, never to a filter evaluated again later. Protected processes (init, bproc and its terminal) are excluded. Destructive actions never offer "always allow". Command lines are redacted before they reach the model, and environment variables are never sent. See [docs/assistant.md](docs/assistant.md).
+
 **Network**
 
 - Per-process download and upload rates and totals, interface views and filters, and bandwidth history graphs.
@@ -123,6 +128,8 @@ bproc ps --filter 'node cpu>5 -user:root' -c pid,user,cpu,mem,command
 bproc tree                                     # process hierarchy (same options as ps)
 bproc signal 4242 --signal term --tree         # verified identity; --tree includes descendants
 bproc watch --name 'node*' --metric cpu --above 80 --for 30s --action notify
+bproc ask "what is making my computer slow?"     # assistant answer on stdout
+bproc ask --yes "stop the stuck bcode-git processes"  # actions are asked on the terminal
 ```
 
 Plain-text output replaces control characters and bidi overrides in process names and command lines with `?`, so another user's argv cannot inject terminal escape sequences. `bproc signal --tree` fails rather than signal only the root when it cannot read the process table. Legacy flags remain for headless throttling (`--pid` with `--download-limit` and/or `--upload-limit`) and for `--list-backends`.
@@ -144,6 +151,7 @@ Settings are stored in `throttles.json` under the platform config directory: `~/
 - `explorer`: preset, per-preset columns, column widths, sort, tree view, refresh interval, quick filters, dock position and size, meters, heat colors, hover freeze, signal confirmation and the force-kill delay.
 - `watch_rules`: alert rules.
 - `filtered_interfaces` and `traffic_view_mode`: the network views.
+- `assistant`: `enabled`, `runtime` (`auto`, `embedded`, `installed`), `bcode` (path to an installed bcode; `BCODE_BIN` wins), `allow_root` (default `true`; a warning banner is shown), `shell` (also give the assistant bcode's shell, default `false`), `confirm_destructive` (`bcode`, or `bcode_and_bproc` to ask again in bproc), `share_cmdline` (`redacted` by default, `always`, or `never`), and `model` (`provider/model`; bcode's default when unset).
 
 Saves are atomic: the file is written to a temporary file and then renamed. Values that this build cannot read are ignored individually, for example a column or rule written by a newer version. If the whole file cannot be parsed, it is renamed to `throttles.json.bak-<time>` and you are warned, rather than having it silently overwritten.
 
