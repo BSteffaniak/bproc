@@ -136,11 +136,20 @@ New `assistant` section in `Config` (`#[serde(default)]`, so existing files load
 
 ## Headless: `bproc ask`
 
-`bproc ask "what's eating my CPU?"` runs the collector and network monitor in
-process, attaches the same runtime and tools, streams the answer to stdout, and
-refuses mutating tools unless `--yes` (then still subject to bcode's
-permissions, answered on the terminal). Requires making `cli::sample_store`
-reusable and a host implementation that is not the TUI.
+```sh
+bproc ask "what's eating my CPU?"
+bproc ask --yes "stop the stuck bcode-git processes"
+```
+
+`bproc/src/assistant/ask.rs`. A headless `ExplorerState` fed by the process
+collector (one-second samples; `--settle 3s` of history before asking, so
+`top_consumers` averages mean something) answers the same read-only tools as
+the TUI. Navigation, bandwidth-limit and watch-rule tools answer `UNAVAILABLE`.
+Watch rules from the config are listed but not run. Plans work. Every
+permission bcode asks is refused unless `--yes`. With `--yes`, each one is
+asked on the terminal (`[y/N]`, showing the plan's frozen targets), and still
+refused when stdin is not a terminal. The answer goes to stdout; tool lines
+and notices go to stderr. Ctrl+C cancels the turn.
 
 ## Phases
 

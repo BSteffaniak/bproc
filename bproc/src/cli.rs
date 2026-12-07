@@ -1,4 +1,4 @@
-//! Headless subcommands: `ps`, `tree`, `signal` and `watch`.
+//! Headless subcommands: `ps`, `tree`, `signal`, `watch` and `ask`.
 use crate::procs::actions::{self, ActionRequest, Signal};
 use crate::procs::columns::{ColumnCtx, ColumnId};
 use crate::procs::export::{self, ExportFormat};
@@ -26,6 +26,9 @@ pub enum Command {
     Signal(SignalArgs),
     /// Watch processes headlessly and print an alert line whenever a rule fires
     Watch(WatchArgs),
+    /// Ask the assistant about your processes, e.g. bproc ask "why is my Mac slow?"
+    #[cfg(feature = "assistant")]
+    Ask(crate::assistant::ask::AskArgs),
 }
 
 #[derive(Args, Debug, Clone, PartialEq)]
@@ -130,6 +133,8 @@ pub async fn run(command: Command) -> Result<()> {
         Command::Tree(args) => ps(&PsArgs { tree: true, ..args }),
         Command::Signal(args) => signal(&args),
         Command::Watch(args) => watch(&args).await,
+        #[cfg(feature = "assistant")]
+        Command::Ask(args) => crate::assistant::ask::run(args).await,
     }
 }
 

@@ -5,6 +5,7 @@
 //! on the runtime's Tokio handle, and its outcome comes back as an
 //! [`AssistantMsg`]. Tool calls arrive the same way and are answered from the
 //! explorer's state by [`host`], synchronously except for deep process scans.
+pub mod ask;
 pub mod feed;
 pub mod host;
 pub mod plans;
@@ -100,6 +101,24 @@ impl Step {
     }
 }
 
+/// How to attach to bcode for `settings`.
+pub fn attach_options(settings: &AssistantSettings) -> (AttachOptions, Runtime) {
+    let options = AttachOptions {
+        named: NamedExecutable {
+            flag: None,
+            configured: settings.bcode.as_deref().map(Into::into),
+        },
+        remove_env: PRIVATE_ENV.iter().map(|name| (*name).to_string()).collect(),
+        directory: None,
+    };
+    let runtime = match settings.runtime {
+        AssistantRuntime::Auto => Runtime::Auto,
+        AssistantRuntime::Embedded => Runtime::Embedded,
+        AssistantRuntime::Installed => Runtime::Installed,
+    };
+    (options, runtime)
+}
+
 /// The assistant's side of the TUI.
 pub struct AssistantSession {
     tokio: tokio::runtime::Handle,
@@ -155,20 +174,7 @@ impl AssistantSession {
     }
 
     fn attach_options(&self) -> (AttachOptions, Runtime) {
-        let options = AttachOptions {
-            named: NamedExecutable {
-                flag: None,
-                configured: self.settings.bcode.as_deref().map(Into::into),
-            },
-            remove_env: PRIVATE_ENV.iter().map(|name| (*name).to_string()).collect(),
-            directory: None,
-        };
-        let runtime = match self.settings.runtime {
-            AssistantRuntime::Auto => Runtime::Auto,
-            AssistantRuntime::Embedded => Runtime::Embedded,
-            AssistantRuntime::Installed => Runtime::Installed,
-        };
-        (options, runtime)
+        attach_options(&self.settings)
     }
 
     /// Handle a request from the panel.

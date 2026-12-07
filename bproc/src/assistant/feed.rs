@@ -80,7 +80,7 @@ fn tokens(n: u64) -> String {
 }
 
 /// How a finished turn that did not complete is shown.
-fn outcome_entry(outcome: TurnOutcome, message: Option<&str>) -> Option<Entry> {
+pub(super) fn outcome_entry(outcome: TurnOutcome, message: Option<&str>) -> Option<Entry> {
     let message = message.map(str::trim).filter(|m| !m.is_empty());
     let (kind, what) = match outcome {
         TurnOutcome::Completed => return None,
@@ -106,7 +106,7 @@ fn outcome_entry(outcome: TurnOutcome, message: Option<&str>) -> Option<Entry> {
     ))
 }
 
-fn entry(item: &ViewItem) -> Option<Entry> {
+pub(super) fn entry(item: &ViewItem) -> Option<Entry> {
     match item.kind {
         ViewItemKind::User => Some(Entry::new(EntryKind::User, item.text.trim())),
         ViewItemKind::Assistant if !item.text.trim().is_empty() => {
