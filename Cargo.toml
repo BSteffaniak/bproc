@@ -12,13 +12,12 @@ aya-ebpf = "0.1"
 aya-log-ebpf = "0.1"
 bproc-common = { path = "bproc-common", default-features = false }
 
-# Upstream bcode (local sibling checkout, like bdata; switch to git once
-# published). See docs/assistant.md.
-bcode                         = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/bcode" }
-bcode_bundled_plugins         = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/bundled-plugins" }
-bcode_session_bridge          = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/session-bridge" }
-bcode_session_bridge_embedded = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/session-bridge/embedded" }
-bcode_session_bridge_runtime  = { version = "0.0.1-alpha.0", default-features = false, path = "../bcode/packages/session-bridge/runtime" }
+# Upstream bcode (git master). See docs/assistant.md.
+bcode                         = { version = "0.0.1-alpha.0", default-features = false, git = "https://github.com/BSteffaniak/bcode", branch = "master" }
+bcode_bundled_plugins         = { version = "0.0.1-alpha.0", default-features = false, git = "https://github.com/BSteffaniak/bcode", branch = "master" }
+bcode_session_bridge          = { version = "0.0.1-alpha.0", default-features = false, git = "https://github.com/BSteffaniak/bcode", branch = "master" }
+bcode_session_bridge_embedded = { version = "0.0.1-alpha.0", default-features = false, git = "https://github.com/BSteffaniak/bcode", branch = "master" }
+bcode_session_bridge_runtime  = { version = "0.0.1-alpha.0", default-features = false, git = "https://github.com/BSteffaniak/bcode", branch = "master" }
 
 [profile.dev]
 opt-level = 3

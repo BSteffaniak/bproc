@@ -22,7 +22,7 @@ every tool call's permission, and bproc renders its own chat UI from bcode's
 | Running as root      | Configurable (`assistant.allow-root`), **allowed by default**, with a visible warning indicator (status-line badge and a banner in the chat) while the assistant runs as root.                                  |
 | Diagnostics          | `bproc.system_diagnostics` (a fixed allowlist of read-only probes) by default; bcode's shell tool can be added to the `bproc.ops` profile with `assistant.shell = true`, still gated by bcode's permissions.   |
 | Build                | In the default build (`assistant`, `embedded-bcode`, `assistant-openai` default features); `--no-default-features` builds without it.                                                                         |
-| bcode dependency     | Sibling path `../bcode` during development (like bdata); switch to git once published.                                                                                                                         |
+| bcode dependency     | Git, `master` branch of `https://github.com/BSteffaniak/bcode` (pinned by `Cargo.lock`; `cargo update -p bcode` to move).                                                                                                                         |
 | Destructive approval | Configurable (`assistant.confirm-destructive`): `bcode` (default; bcode's permission card in the chat) or `bcode-and-bproc` (additionally bproc's own signal dialog).                                          |
 | In scope             | Read-only tools, process actions, throttle tools, watch-rule tools, headless `bproc ask`.                                                                                                                      |
 | Out of scope (later) | "Open in bcode" hand-off.                                                                                                                                                                                      |
@@ -43,7 +43,7 @@ assistant is unavailable.
 
 ### Dependencies
 
-- Root `[workspace.dependencies]`: `bcode`, `bcode_bundled_plugins`, `bcode_session_bridge`, `bcode_session_bridge_embedded`, `bcode_session_bridge_runtime` as path dependencies on `../bcode/packages/...`.
+- Root `[workspace.dependencies]`: `bcode`, `bcode_bundled_plugins`, `bcode_session_bridge`, `bcode_session_bridge_embedded`, `bcode_session_bridge_runtime` as git dependencies on bcode's `master` branch.
 - Root `[patch.crates-io]`: bcode resolves bmux/MoosicBox/sshenv crates from crates.io and redirects them with its own patch table, which does not propagate. bproc repeats bcode's table (git master), which also unifies with bproc's own git `bmux_*` dependencies.
 - `bproc` features: `assistant` and `embedded-bcode` (both default). The embedded bcode bundles bcode's standard plugins, model providers included. Without `assistant`, the panel reports that the build has no assistant.
 
