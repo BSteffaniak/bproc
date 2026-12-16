@@ -172,7 +172,7 @@ The eBPF backend drops packets when a token bucket is exhausted: it polices traf
 ## Development and validation
 
 ```sh
-cargo fmt --all
+clippier fmt
 cargo test --locked --workspace
 cargo clippy --workspace --all-targets
 cargo build --locked -p bproc --no-default-features   # monitoring-free build must stay green
