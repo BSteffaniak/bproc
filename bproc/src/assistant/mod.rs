@@ -582,7 +582,7 @@ impl AssistantSession {
             let work = plan.clone();
             let done = tokio::task::spawn_blocking(move || {
                 let report =
-                    crate::procs::actions::execute(&work.request, &|key| work.name_of(key));
+                    crate::privileged::ops::process::act(&work.request, &|key| work.name_of(key));
                 let survivors = if work.terminates() {
                     let sent: Vec<ProcessKey> = report
                         .outcomes
@@ -708,7 +708,7 @@ impl AssistantSession {
                         sections,
                     } => Step::task(Box::pin(async move {
                         let detail = tokio::task::spawn_blocking(move || {
-                            crate::procs::detail::collect(key, None)
+                            crate::privileged::ops::process::detail(key, None)
                         })
                         .await;
                         request.answer(match detail {

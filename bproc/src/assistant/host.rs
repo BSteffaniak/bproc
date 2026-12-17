@@ -214,7 +214,7 @@ fn system_overview(explorer: &ExplorerState) -> Value {
     let hidden = explorer.permission_limited;
     if hidden > 0 {
         caveats.push(format!(
-            "{hidden} processes are partly hidden by permissions (run bproc with sudo to see all)"
+            "{hidden} processes are partly hidden by permissions (the user can press A in bproc to grant administrator rights)"
         ));
     }
     if store.rows().is_empty() {

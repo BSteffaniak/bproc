@@ -68,7 +68,11 @@ pub async fn run(args: AskArgs) -> Result<()> {
     }
 
     let mut explorer = ExplorerState::new(config.explorer.clone(), config.watch_rules.clone());
-    let (collector, mut snapshots) = crate::procs::collector::spawn(INTERVAL);
+    // Under `sudo bproc ask` the samples come from the privileged helper.
+    let (collector, mut snapshots) = crate::procs::collector::spawn_with(
+        Box::new(crate::privileged::ops::process::RoutedSampler::new()),
+        INTERVAL,
+    );
     let samples = (args.settle.as_millis() / INTERVAL.as_millis()).max(1) + 1;
     for _ in 0..samples {
         let snapshot = snapshots
@@ -310,8 +314,9 @@ async fn answer(
             Err(error) => request.answer(Err(error)),
             Ok(plan) => {
                 let done = tokio::task::spawn_blocking(move || {
-                    let report =
-                        crate::procs::actions::execute(&plan.request, &|key| plan.name_of(key));
+                    let report = crate::privileged::ops::process::act(&plan.request, &|key| {
+                        plan.name_of(key)
+                    });
                     let sent: Vec<ProcessKey> = report
                         .outcomes
                         .iter()
@@ -351,7 +356,7 @@ async fn answer(
                     sections,
                 } => {
                     let detail = tokio::task::spawn_blocking(move || {
-                        crate::procs::detail::collect(key, None)
+                        crate::privileged::ops::process::detail(key, None)
                     })
                     .await;
                     request.answer(match detail {

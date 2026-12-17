@@ -664,12 +664,13 @@ struct ToolbarOpts {
 }
 
 /// Chips in drop order (first dropped first) when space runs out.
-const CHIP_DROP_ORDER: [Chip; 8] = [
+const CHIP_DROP_ORDER: [Chip; 9] = [
     Chip::KernelThreads,
     Chip::NetActive,
     Chip::Users,
     Chip::Tree,
     Chip::Dock,
+    Chip::Admin,
     Chip::Freeze,
     Chip::Pause,
     Chip::Marks,
@@ -821,6 +822,18 @@ fn chip_specs(state: &ExplorerState, screen: Screen) -> Vec<ChipSpec> {
         if state.table.is_frozen() {
             push(Chip::Freeze, "Frozen ❄", "❄", theme::chip_on());
         }
+    }
+    // Administrator rights: click to get them (or to give them back).
+    match &state.admin {
+        _ if !processes => {}
+        Some(via) => {
+            let style = Style::new()
+                .fg(Color::Black)
+                .bg(Color::Magenta)
+                .add_modifier(Modifier::BOLD);
+            push(Chip::Admin, &format!("Admin ({via})"), "Admin", style);
+        }
+        None => push(Chip::Admin, "Admin…", "Adm", theme::chip_off()),
     }
     if state.paused {
         let paused = Style::new()
@@ -1363,6 +1376,7 @@ fn chip_action(chip: Chip) -> Action {
         Chip::Pause => Action::Pause,
         Chip::Dock => Action::ToggleDock,
         Chip::Marks => Action::ClearMarks,
+        Chip::Admin => Action::Elevate,
     }
 }
 
@@ -1400,11 +1414,11 @@ fn meter_click(state: &mut ExplorerState, meter: MeterKind) {
 /// Toast text explaining why per-process network data is missing.
 pub fn capture_help(note: &str) -> String {
     let fix = if cfg!(target_os = "linux") {
-        "run bproc with sudo, or grant it CAP_NET_RAW + CAP_NET_ADMIN"
+        "press A for administrator rights, or grant bproc CAP_NET_RAW + CAP_NET_ADMIN"
     } else if cfg!(target_os = "macos") {
-        "run bproc with sudo (packet capture needs access to /dev/bpf)"
+        "press A for administrator rights (packet capture needs access to /dev/bpf)"
     } else {
-        "run bproc with administrator privileges"
+        "press A for administrator rights"
     };
     let note = note.trim().trim_end_matches('.');
     if note.is_empty() {

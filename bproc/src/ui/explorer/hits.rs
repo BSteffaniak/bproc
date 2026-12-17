@@ -29,6 +29,7 @@ pub enum Chip {
     Pause,
     Dock,
     Marks,
+    Admin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

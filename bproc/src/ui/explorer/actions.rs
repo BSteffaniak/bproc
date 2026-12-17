@@ -55,6 +55,7 @@ pub enum Action {
     Suspend,
     Resume,
     RunToast,
+    Elevate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +177,7 @@ pub const BINDINGS: &[Binding] = &[
     b!(Help, "F1 ?", "Help", App),
     b!(Settings, "F2 S", "Settings", App),
     b!(Export, "E", "Export view (CSV/JSON)", App),
+    b!(Elevate, "A", "Administrator rights…", App),
     b!(Quit, "F10 q", "Quit", App),
 ];
 
@@ -294,6 +296,7 @@ impl Action {
                 'g' => Action::Graph,
                 'b' => Action::Backends,
                 'E' => Action::Export,
+                'A' => Action::Elevate,
                 c if c == super::toasts::ACTION_KEY => Action::RunToast,
                 _ => return None,
             },

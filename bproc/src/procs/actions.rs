@@ -96,7 +96,7 @@ impl Signal {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ActionRequest {
     Signal {
         targets: Vec<ProcessKey>,
@@ -131,7 +131,7 @@ impl ActionRequest {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ActionError {
     NotFound,
     PidReused,
@@ -145,21 +145,21 @@ impl std::fmt::Display for ActionError {
         match self {
             Self::NotFound => write!(f, "process no longer exists"),
             Self::PidReused => write!(f, "PID now belongs to a different process; skipped"),
-            Self::PermissionDenied => write!(f, "permission denied (try running bproc with sudo)"),
+            Self::PermissionDenied => write!(f, "permission denied (needs administrator rights)"),
             Self::Unsupported(what) => write!(f, "not supported on this platform: {what}"),
             Self::Failed(why) => write!(f, "{why}"),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ActionOutcome {
     pub key: ProcessKey,
     pub name: String,
     pub result: Result<(), ActionError>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ActionReport {
     pub request: ActionRequest,
     pub outcomes: Vec<ActionOutcome>,

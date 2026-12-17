@@ -9,7 +9,9 @@ pub mod process;
 pub mod throttle;
 
 /// Backend priority ranking (higher = better)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum BackendPriority {
     // Constructed by Linux socket-mapper fallbacks, not every host build.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -22,7 +24,7 @@ pub enum BackendPriority {
 }
 
 /// Capabilities that a backend supports
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BackendCapabilities {
     pub ipv4_support: bool,
     pub ipv6_support: bool,
@@ -31,7 +33,7 @@ pub struct BackendCapabilities {
 }
 
 /// Active throttle information
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ActiveThrottle {
     // Retained domain metadata for platform collectors and diagnostics.
     #[allow(dead_code)]

@@ -11,7 +11,7 @@ pub enum TrafficType {
     Local,    // Throttle only local traffic
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ProcessInfo {
     pub pid: i32,
     pub name: String,
@@ -40,7 +40,7 @@ pub struct ProcessInfo {
     pub connections: Vec<ConnectionDetail>, // active network connections
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 // Retained domain metadata for platform collectors and diagnostics.
 #[allow(dead_code)]
 pub struct InterfaceStats {
@@ -57,7 +57,7 @@ pub struct InterfaceStats {
     pub local_upload_rate: u64,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 // Retained domain metadata for platform collectors and diagnostics.
 #[allow(dead_code)]
 pub struct InterfaceInfo {
@@ -71,7 +71,7 @@ pub struct InterfaceInfo {
     pub process_count: usize,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ThrottleLimit {
     pub download_limit: Option<u64>, // bytes per second
     pub upload_limit: Option<u64>,   // bytes per second
@@ -173,7 +173,7 @@ pub type ProcessMap = HashMap<i32, ProcessInfo>;
 pub type InterfaceMap = HashMap<String, InterfaceInfo>;
 
 /// Detailed connection information for a single network connection
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 // Collected by the monitor for the explorer's per-process network views.
 #[allow(dead_code)]
 pub struct ConnectionDetail {

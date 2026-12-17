@@ -47,7 +47,7 @@ pub enum MonitorCommand {
 }
 
 /// Update data sent from monitoring thread to UI thread
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MonitorUpdateData {
     /// Acquisition time is carried across bounded delivery for graph history.
     pub acquired_at: u64,

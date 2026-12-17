@@ -193,7 +193,7 @@ pub struct DownloadBackendInfo {
 }
 
 /// Complete backend information for UI display
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct BackendInfo {
     pub active_upload: Option<String>,
     pub active_download: Option<String>,
@@ -209,6 +209,28 @@ pub struct BackendInfo {
     pub download_capabilities: Option<BackendCapabilities>,
     pub socket_mapper_capabilities: Option<BackendCapabilities>,
     pub backend_stats: HashMap<String, usize>, // backend_name -> active throttle count
+}
+
+impl BackendInfo {
+    /// Nothing known yet (backends could not be queried).
+    pub fn empty(preferred_upload: Option<String>, preferred_download: Option<String>) -> Self {
+        Self {
+            active_upload: None,
+            active_download: None,
+            active_monitoring: None,
+            active_socket_mapper: None,
+            available_upload: Vec::new(),
+            available_download: Vec::new(),
+            available_socket_mappers: Vec::new(),
+            preferred_upload,
+            preferred_download,
+            preferred_socket_mapper: None,
+            upload_capabilities: None,
+            download_capabilities: None,
+            socket_mapper_capabilities: None,
+            backend_stats: HashMap::new(),
+        }
+    }
 }
 
 /// Detect all available upload backends

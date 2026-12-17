@@ -3,6 +3,7 @@
 use super::remembered::Remembered;
 use super::*;
 use crate::backends::ActiveThrottle;
+use crate::privileged::ops::throttle::Throttles;
 use crate::process::{ThrottleLimit, TrafficType};
 use std::collections::HashMap;
 
@@ -60,6 +61,14 @@ pub(super) struct ServiceResult {
     pub notes: Vec<Note>,
     /// Remembered limits waiting for their process.
     pub pending: usize,
+    /// The effect needs administrator rights first.
+    pub elevation: Option<ElevationNeeded>,
+}
+/// Administrator rights are needed; `retry` is applied once they are granted.
+#[derive(Clone)]
+pub(super) struct ElevationNeeded {
+    pub reason: String,
+    pub retry: Option<ThrottleRequest>,
 }
 /// A notice from background throttle work.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +76,8 @@ pub(super) enum Note {
     Success(String),
     Info(String),
     Warning(String),
+    /// A warning with an "Elevate" button.
+    Elevate(String),
 }
 struct Request {
     sequence: u64,
@@ -80,7 +91,7 @@ pub(super) struct Service {
 }
 impl Service {
     pub fn start(
-        manager: ThrottleManager,
+        throttle_preferences: (Option<String>, Option<String>),
         config: config::Config,
         monitor: tokio::sync::mpsc::UnboundedSender<MonitorCommand>,
         save: bool,
@@ -91,7 +102,7 @@ impl Service {
         let thread = std::thread::spawn(move || {
             let mut owner = Owner {
                 remembered: Remembered::from_saved(config.get_throttles(), restore),
-                manager,
+                manager: Throttles::new(throttle_preferences),
                 config,
                 monitor,
                 save,
@@ -171,7 +182,7 @@ impl Service {
     }
 }
 struct Owner {
-    manager: ThrottleManager,
+    manager: Throttles,
     remembered: Remembered,
     config: config::Config,
     monitor: tokio::sync::mpsc::UnboundedSender<MonitorCommand>,
@@ -243,11 +254,32 @@ impl Owner {
             }
         }
 
+        // Administrator rights ended (helper stopped or given back): the
+        // limits went with them and wait to be applied again.
+        if !self.manager.privileged() && !self.remembered.applied.is_empty() {
+            let pids: Vec<i32> = self.remembered.applied.keys().copied().collect();
+            for pid in &pids {
+                self.remembered.exited(*pid);
+            }
+            changed = true;
+            notes.push(Note::Elevate(format!(
+                "Administrator rights ended; {} limit(s) wait until bproc is elevated again",
+                pids.len()
+            )));
+        }
+
         // Waiting limits.
         let first = !self.remembered.reported;
         self.remembered.reported = true;
         if !self.remembered.pending.is_empty() {
-            if let Some(reason) = crate::backends::throttle::unavailable_reason() {
+            if !self.manager.privileged() {
+                if first {
+                    notes.push(Note::Elevate(format!(
+                        "{} saved limit(s) need administrator rights",
+                        self.remembered.pending.len()
+                    )));
+                }
+            } else if let Some(reason) = self.manager.unavailable_reason() {
                 if first {
                     notes.push(Note::Warning(format!(
                         "{} saved limit(s) not applied: {reason}",
@@ -353,6 +385,10 @@ impl Owner {
         let mut dialog = None;
         let mut close_throttle = false;
         let mut notes = Vec::new();
+        let attempted = match &effect {
+            Effect::Apply(request) | Effect::Resolve { request, .. } => Some(request.clone()),
+            _ => None,
+        };
         let result: Result<Option<String>> = (|| {
             match effect {
                 Effect::Apply(request) => {
@@ -449,7 +485,11 @@ impl Owner {
                     Ok(status)
                 }
                 Effect::Remove { pid, name } => {
-                    self.manager.remove_throttle(pid)?;
+                    match self.manager.remove_throttle(pid) {
+                        // No helper, so no limit is in force: just forget it.
+                        Err(error) if crate::privileged::needs_elevation(&error) => {}
+                        other => other?,
+                    }
                     self.remembered.forget(pid);
                     self.save_throttles()?;
                     Ok(Some(format!(
@@ -461,10 +501,12 @@ impl Owner {
                     match group {
                         ui::BackendGroup::Upload => {
                             self.manager.set_default_upload_backend(&name)?;
+                            self.manager.prefer(true, &name);
                             self.config.preferred_upload_backend = Some(name.clone());
                         }
                         ui::BackendGroup::Download => {
                             self.manager.set_default_download_backend(&name)?;
+                            self.manager.prefer(false, &name);
                             self.config.preferred_download_backend = Some(name.clone());
                         }
                         ui::BackendGroup::SocketMapper => {
@@ -536,12 +578,22 @@ impl Owner {
                 }
             }
         })();
+        let mut elevation = None;
+        let status = match result {
+            Ok(status) => status,
+            Err(error) if crate::privileged::needs_elevation(&error) => {
+                elevation = Some(ElevationNeeded {
+                    reason: "Bandwidth limits need administrator rights.".into(),
+                    retry: attempted,
+                });
+                None
+            }
+            Err(error) => Some(format!("Failed: {error:#}")),
+        };
         ServiceResult {
             sequence,
-            status: match result {
-                Ok(status) => status,
-                Err(error) => Some(format!("Failed: {error:#}")),
-            },
+            status,
+            elevation,
             dialog,
             close_throttle,
             backend: self.backend(),
@@ -661,6 +713,7 @@ mod tests {
                 throttles: Default::default(),
                 notes: vec![],
                 pending: 0,
+                elevation: None,
             });
         });
         let result = tokio::time::timeout(
@@ -683,7 +736,7 @@ mod tests {
     fn resolve_rechecks_both_directions_instead_of_applying_unsupported_limits() {
         let (monitor, _receiver) = tokio::sync::mpsc::unbounded_channel();
         let mut owner = Owner {
-            manager: ThrottleManager::new(None, None),
+            manager: Throttles::for_tests(),
             remembered: Default::default(),
             config: config::Config::default(),
             monitor,
@@ -731,7 +784,7 @@ mod tests {
     fn reconcile_moves_exited_limits_to_waiting_and_reports_them() {
         let (monitor, _receiver) = tokio::sync::mpsc::unbounded_channel();
         let mut owner = Owner {
-            manager: ThrottleManager::new(None, None),
+            manager: Throttles::for_tests(),
             remembered: Default::default(),
             config: config::Config::default(),
             monitor,
@@ -763,7 +816,7 @@ mod tests {
     fn shutdown_persists_explorer_state_even_after_a_rejected_save() {
         let (monitor, _receiver) = tokio::sync::mpsc::unbounded_channel();
         let mut owner = Owner {
-            manager: ThrottleManager::new(None, None),
+            manager: Throttles::for_tests(),
             remembered: Default::default(),
             config: config::Config::default(),
             monitor,

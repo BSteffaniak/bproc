@@ -74,7 +74,7 @@ IFB is required only for the IFB download backend, not for every download implem
 
 ```sh
 ./target/release/bproc            # process explorer; network columns need capture privileges
-sudo ./target/release/bproc       # adds per-process bandwidth and throttling
+sudo ./target/release/bproc       # same, with administrator rights from the start
 ```
 
 **Mouse.** Everything is clickable:
@@ -115,11 +115,15 @@ Hovering over the table briefly holds the row order so rows do not move under th
 
 **Watch rules.** A rule can send a signal, so guardrails apply. bproc never signals itself, its ancestors (your shell and terminal) or PID 0/1. Those firings, and any beyond a per-rule limit for one sample, are downgraded to notifications.
 
-### Unprivileged vs sudo
+### Administrator rights
 
-Without root, the explorer shows every process you can see. Details that other users' processes keep private are marked as limited. Per-process bandwidth needs packet-capture privileges. bproc shows a note when capture seems unavailable and removes it once traffic is attributed, for example on macOS with ChmodBPF access. Throttling needs root.
+bproc's interface and its assistant always run as you. Work that needs root or administrator rights (bandwidth limits, packet capture, full details of other users' processes, signals to them) runs in a small privileged helper. See [Privileges](docs/privileges.md) for the details.
 
-Under `sudo`, bproc reads and writes the invoking user's config, not root's, and hands created files back to that user. Exports work the same way. So an elevated session shares your rules, columns and saved throttles, and leaves no root-owned files behind.
+- **Run `bproc`.** You see every process you can see as yourself; details other users keep private are marked as limited. When something needs rights, bproc asks: a dialog offers sudo (with a password field in bproc when sudo needs one), the system's own prompt (macOS administrator dialog or Touch ID, `pkexec` on Linux), or UAC on Windows. Press `A`, or click the **Admin…** chip, to ask for the rights at any time.
+- **Run `sudo bproc`.** bproc starts the helper with root first, then drops itself to your user for good. Your config, exports, saved limits and the assistant's sessions stay yours.
+- **Admin (sudo)** in the chip row shows that the rights are active. Click it to give them back: the helper stops and removes its limits.
+
+Files that earlier `sudo bproc` versions left owned by root (such as the assistant's sessions) are detected at startup, and a toast offers to give them back to you.
 
 ### Command-line subcommands
 
@@ -145,13 +149,13 @@ sudo ./target/release/bproc --no-restore --no-save   # evaluation: don't restore
 
 To change a limit, open the dialog again: it starts from the current values, and clearing a field removes that direction's limit.
 
-Limits persist. They are saved as soon as they change (with their traffic type) and restored on the next start: on the same process (same PID and start time) if it is still running, otherwise on exactly one process with the same executable and command line. A limit whose process is not running yet waits and is applied when the process starts. The same happens when a throttled process exits while bproc is running, so a relaunched app is limited again, with a toast each time. A limit that matches several processes, or has no executable path, is never applied to every process with the same name. If limits cannot be applied (for example, bproc was started without `sudo`), a warning says why and they are kept for next time. Removing a limit (`r`) forgets it for good.
+Limits persist. They are saved as soon as they change (with their traffic type) and restored on the next start: on the same process (same PID and start time) if it is still running, otherwise on exactly one process with the same executable and command line. A limit whose process is not running yet waits and is applied when the process starts. The same happens when a throttled process exits while bproc is running, so a relaunched app is limited again, with a toast each time. A limit that matches several processes, or has no executable path, is never applied to every process with the same name. If limits cannot be applied (for example, bproc has no administrator rights yet), a toast says why, offers to elevate, and keeps them for next time. Removing a limit (`r`) forgets it for good.
 
 `--no-restore` starts without saved limits. `--no-save` affects throttles only. Explorer settings and watch rules are still saved.
 
 ### Throttling on macOS
 
-Run bproc with `sudo`, select a process and press `t`. Nothing else needs to be installed or configured: bproc uses the `pfctl` and `dnctl` tools that ship with macOS.
+Select a process and press `t`. If bproc does not have administrator rights yet, it asks for them, then applies the limit. Nothing else needs to be installed or configured: bproc uses the `pfctl` and `dnctl` tools that ship with macOS.
 
 - **What is limited.** All TCP and UDP traffic (including QUIC/HTTP3) of the process **and its child processes**, on every interface (Wi-Fi, Ethernet, VPN). Browsers and Electron apps do their networking in helper processes, so throttle the app's main process. If a child is throttled separately, its own limit applies to it instead.
 - **Traffic type.** All, Internet only or Local only, using the same address classes as the traffic views.
@@ -169,7 +173,7 @@ Settings are stored in `throttles.json` under the platform config directory: `~/
 - `explorer`: preset, per-preset columns, column widths, sort, tree view, refresh interval, quick filters, dock position and size, meters, heat colors, hover freeze, signal confirmation and the force-kill delay.
 - `watch_rules`: alert rules.
 - `filtered_interfaces` and `traffic_view_mode`: the network views.
-- `assistant`: `enabled`, `runtime` (`auto`, `embedded`, `installed`), `bcode` (path to an installed bcode; `BCODE_BIN` wins), `allow_root` (default `true`; a warning banner is shown), `shell` (also give the assistant bcode's shell, default `false`), `confirm_destructive` (`bcode`, or `bcode_and_bproc` to ask again in bproc), `share_cmdline` (`redacted` by default, `always`, or `never`), and `model` (`provider/model`; bcode's default when unset).
+- `assistant`: `enabled`, `runtime` (`auto`, `embedded`, `installed`), `bcode` (path to an installed bcode; `BCODE_BIN` wins), `allow_root` (default `true`; applies only when bproc itself runs as root without an invoking user, since under `sudo` the assistant runs as you; a warning banner is shown), `shell` (also give the assistant bcode's shell, default `false`), `confirm_destructive` (`bcode`, or `bcode_and_bproc` to ask again in bproc), `share_cmdline` (`redacted` by default, `always`, or `never`), and `model` (`provider/model`; bcode's default when unset).
 
 Saves are atomic: the file is written to a temporary file and then renamed. Values that this build cannot read are ignored individually, for example a column or rule written by a newer version. If the whole file cannot be parsed, it is renamed to `throttles.json.bak-<time>` and you are warned, rather than having it silently overwritten.
 
@@ -179,6 +183,7 @@ Saves are atomic: the file is written to a temporary file and then renamed. Valu
   - `src/procs/`: the process domain (model, platform samplers, collector, store, columns, filter language, tree, history, actions, deep detail, watch rules, export). It does no terminal I/O.
   - `src/ui/explorer/`: the explorer UI. Painters are pure; side effects are queued as requests that the runtime executes off the UI thread.
   - `src/tui_runtime.rs`: event routing, effect execution and the legacy network dialogs. Kernel and config changes are serialized through one service thread.
+- [`bproc-broker`](bproc-broker) is the typed request/feed protocol between the unprivileged UI and the privileged helper ([Privileges](docs/privileges.md)).
 - [`bproc-common`](bproc-common) defines the userspace/BPF map types and the tested packet-address classification.
 - [`bproc-ebpf`](bproc-ebpf) contains the separately compiled ingress, egress and TC programs.
 - [`xtask`](xtask) builds the BPF objects before the application embeds them.

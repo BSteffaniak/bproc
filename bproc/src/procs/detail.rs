@@ -21,12 +21,12 @@ pub const MAX_ENTRIES: usize = 5_000;
 
 /// Reason shown when the kernel refuses to expose a section.
 pub const PERMISSION_DENIED: &str =
-    "Permission denied: run bproc with sudo to inspect this process";
+    "Permission denied: press A for administrator rights to inspect this process";
 
 /// Reason shown when the target is gone (or its PID was reused).
 pub const EXITED: &str = "process has exited";
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThreadInfo {
     pub tid: i64,
     pub name: Option<String>,
@@ -36,7 +36,7 @@ pub struct ThreadInfo {
     pub priority: Option<i32>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FileKind {
     File,
     Directory,
@@ -61,7 +61,7 @@ impl FileKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct OpenFile {
     pub fd: Option<i32>,
     pub kind: FileKind,
@@ -69,7 +69,7 @@ pub struct OpenFile {
     pub target: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MemoryMap {
     pub start: u64,
     pub end: u64,
@@ -78,7 +78,7 @@ pub struct MemoryMap {
     pub path: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ResourceLimit {
     pub name: String,
     /// `None` = unlimited.
@@ -87,7 +87,7 @@ pub struct ResourceLimit {
     pub unit: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DeepDetail {
     pub key: ProcessKey,
     pub collected_at_ms: u64,
@@ -273,7 +273,7 @@ fn sorted_env(mut env: Vec<(String, String)>) -> Vec<(String, String)> {
 
 /// Note shown in facts when some sections were hidden by permissions.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-const LIMITED_ACCESS: &str = "limited: run bproc with sudo for full detail";
+const LIMITED_ACCESS: &str = "limited: press A for administrator rights for full detail";
 
 /// `"name (id)"`, or just the id when the name is unknown.
 #[cfg(any(target_os = "linux", target_os = "macos"))]

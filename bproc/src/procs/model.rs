@@ -66,7 +66,7 @@ impl ProcState {
 
 /// Attributes that do not change for the life of a process (or change rarely
 /// enough that collectors refresh them only on first sight).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ProcessRecord {
     pub key: ProcessKey,
     pub ppid: Option<i32>,
@@ -96,7 +96,7 @@ impl ProcessRecord {
 
 /// Per-tick measurements. Optional fields are `None` when the platform or the
 /// current privileges do not expose them; the UI renders those as `–`.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ProcessSample {
     pub state: ProcState,
     /// Percent of one core (htop semantics: may exceed 100 on multicore).
@@ -119,7 +119,7 @@ pub struct ProcessSample {
     pub major_faults: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ProcessEntry {
     pub record: Arc<ProcessRecord>,
     pub sample: ProcessSample,
@@ -131,7 +131,7 @@ impl ProcessEntry {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TaskCounts {
     pub total: usize,
     pub running: usize,
@@ -141,7 +141,7 @@ pub struct TaskCounts {
     pub threads: usize,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SystemSnapshot {
     /// Per-logical-core utilisation, 0..=100.
     pub cpus: Vec<f32>,
@@ -160,7 +160,7 @@ pub struct SystemSnapshot {
 }
 
 /// A process that disappeared between two samples.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ExitedProcess {
     pub record: Arc<ProcessRecord>,
     pub last_sample: ProcessSample,

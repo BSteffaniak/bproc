@@ -29,6 +29,9 @@ pub enum Command {
     /// Ask the assistant about your processes, e.g. bproc ask "why is my Mac slow?"
     #[cfg(feature = "assistant")]
     Ask(crate::assistant::ask::AskArgs),
+    /// bproc's privileged helper (started by bproc itself)
+    #[command(name = "__broker", hide = true)]
+    Broker(crate::privileged::broker::BrokerArgs),
 }
 
 #[derive(Args, Debug, Clone, PartialEq)]
@@ -135,6 +138,8 @@ pub async fn run(command: Command) -> Result<()> {
         Command::Watch(args) => watch(&args).await,
         #[cfg(feature = "assistant")]
         Command::Ask(args) => crate::assistant::ask::run(args).await,
+        // Dispatched in `main` before any runtime exists.
+        Command::Broker(args) => crate::privileged::broker::main(args),
     }
 }
 

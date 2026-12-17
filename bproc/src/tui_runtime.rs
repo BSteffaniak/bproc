@@ -2,7 +2,7 @@
 //! effects are serialized by `services`; update only performs local state transitions.
 mod remembered;
 mod services;
-use crate::backends::throttle::{BackendInfo, ThrottleManager};
+use crate::backends::throttle::BackendInfo;
 use crate::{
     config,
     monitor::{MonitorCommand, MonitorUpdate},
@@ -16,6 +16,7 @@ use bmux_tui_runtime::{
     SubscriptionKey, TerminalInput, TerminalPresenter, Update,
 };
 use services::{Effect, Service, ServiceResult, ThrottleRequest};
+use ui::explorer::overlays::elevate::ElevateRequest;
 
 fn throttle_request(app: &AppState) -> Option<ThrottleRequest> {
     let (download_limit, upload_limit) = app.throttle_dialog.parse_limits()?;
@@ -33,6 +34,14 @@ fn throttle_request(app: &AppState) -> Option<ThrottleRequest> {
 #[cfg(feature = "assistant")]
 fn throttle_answer(result: &ServiceResult) -> bproc_assistant::HostAnswer {
     use bproc_assistant::tool_error;
+    if result.elevation.is_some() {
+        return Err(tool_error(
+            "NEEDS_ELEVATION",
+            "Bandwidth limits need administrator rights. bproc is asking the user to grant \
+             them; the limit is applied as soon as they approve. Tell the user to approve the \
+             prompt in bproc.",
+        ));
+    }
     if result.dialog.is_some() {
         return Err(tool_error(
             "NEEDS_USER",
@@ -438,6 +447,22 @@ enum Message {
     ExitSignal(&'static str),
     #[cfg(feature = "assistant")]
     Assistant(Box<crate::assistant::AssistantMsg>),
+    /// What the elevation dialog can offer.
+    ElevationProbe(crate::privileged::elevate::Probe),
+    /// The privileged helper started (or why not).
+    ElevationDone(std::result::Result<(), String>),
+    /// Administrator rights were gained or lost.
+    PrivilegesChanged(crate::privileged::Level),
+    /// Root-owned files from earlier `sudo bproc` runs (count).
+    RootOwned(usize),
+    /// Result of handing them back.
+    Repaired(std::result::Result<usize, String>),
+}
+/// Work waiting for administrator rights.
+#[derive(Clone)]
+enum Retry {
+    Throttle(ThrottleRequest),
+    Repair,
 }
 struct Application {
     app: AppState,
@@ -461,6 +486,8 @@ struct Application {
     detail_in_flight: Option<crate::procs::ProcessKey>,
     /// Identity of the process the throttle dialog was opened for.
     throttle_target: Option<crate::procs::ProcessKey>,
+    /// Work to do once administrator rights are granted.
+    elevation_retry: Option<Retry>,
     #[cfg(feature = "assistant")]
     assistant: crate::assistant::AssistantSession,
     /// Bridge event subscriptions started (each connection gets a new key).
@@ -573,6 +600,37 @@ impl Application {
                 }
                 #[cfg(not(feature = "assistant"))]
                 UiRequest::Assistant(_) => {}
+                UiRequest::Elevate(request) => match request {
+                    ElevateRequest::Open { reason } => self.open_elevation(reason, None, update),
+                    ElevateRequest::Start { method, password } => {
+                        let reason = self
+                            .elevate_dialog()
+                            .map(|d| d.reason.clone())
+                            .unwrap_or_default();
+                        update.commands.push(Command::concurrent(async move {
+                            let password = password.map(|p| p.0.clone());
+                            Some(Message::ElevationDone(
+                                crate::privileged::elevate::elevate(method, password, &reason)
+                                    .await,
+                            ))
+                        }));
+                    }
+                    ElevateRequest::Cancel => self.elevation_retry = None,
+                    ElevateRequest::Drop => {
+                        crate::privileged::privileges().detach();
+                    }
+                    ElevateRequest::Repair => {
+                        if crate::privileged::privileges().level().is_privileged() {
+                            self.retry(Retry::Repair, update)?;
+                        } else {
+                            self.open_elevation(
+                                "Handing files back to you needs administrator rights.".into(),
+                                Some(Retry::Repair),
+                                update,
+                            );
+                        }
+                    }
+                },
                 UiRequest::Action(action) => {
                     let names: std::collections::HashMap<_, _> = action
                         .targets()
@@ -581,7 +639,7 @@ impl Application {
                         .collect();
                     update.commands.push(Command::concurrent(async move {
                         let report = tokio::task::spawn_blocking(move || {
-                            crate::procs::actions::execute(&action, &|k| {
+                            crate::privileged::ops::process::act(&action, &|k| {
                                 names
                                     .get(k)
                                     .cloned()
@@ -612,7 +670,7 @@ impl Application {
                         bmux_tui_runtime::CommandKey::new("deep-detail"),
                         async move {
                             let detail = tokio::task::spawn_blocking(move || {
-                                crate::procs::detail::collect(key, previous.as_ref())
+                                crate::privileged::ops::process::detail(key, previous.as_ref())
                             })
                             .await;
                             Some(match detail {
@@ -662,10 +720,8 @@ impl Application {
                 UiRequest::Quit => update.lifecycle = Lifecycle::Exit,
                 UiRequest::Legacy(legacy) => match legacy {
                     LegacyRequest::OpenThrottle { pid, name } => {
-                        if let Some(reason) = crate::backends::throttle::unavailable_reason() {
-                            self.app.explorer.flash(reason);
-                            continue;
-                        }
+                        // Missing rights are asked for when the limit is
+                        // applied; other obstacles come back as its error.
                         let key = match self.throttle_identity(pid) {
                             Ok(key) => key,
                             Err(error) => {
@@ -899,6 +955,90 @@ impl Application {
             ))),
         }
     }
+    /// Run work that was waiting for administrator rights.
+    fn retry(&mut self, retry: Retry, update: &mut Update<Message>) -> Result<()> {
+        match retry {
+            Retry::Throttle(request) => {
+                self.effect(Effect::Apply(request), update)?;
+            }
+            Retry::Repair => {
+                let roots = crate::privileged::ownership::candidates();
+                update.commands.push(Command::concurrent(async move {
+                    Some(Message::Repaired(
+                        crate::privileged::privileges()
+                            .call_async(crate::privileged::ops::system::RepairOwnership { roots })
+                            .await
+                            .map_err(|fault| fault.message),
+                    ))
+                }));
+            }
+        }
+        Ok(())
+    }
+    /// Reflect the privilege level in the chrome.
+    fn show_level(&mut self, level: crate::privileged::Level) {
+        self.app.explorer.admin = match level {
+            crate::privileged::Level::Unprivileged => None,
+            crate::privileged::Level::Elevated => Some(
+                crate::privileged::privileges()
+                    .via()
+                    .unwrap_or_else(|| "helper".into()),
+            ),
+            crate::privileged::Level::Root => Some("root".into()),
+        };
+    }
+    fn elevate_dialog(&mut self) -> Option<&mut ui::explorer::overlays::elevate::ElevateDialog> {
+        self.app.explorer.overlays.iter_mut().find_map(|o| match o {
+            ui::explorer::overlays::Overlay::Elevate(d) => Some(d),
+            _ => None,
+        })
+    }
+    /// Ask for administrator rights; `retry` is applied once they are granted.
+    fn open_elevation(
+        &mut self,
+        reason: String,
+        retry: Option<Retry>,
+        update: &mut Update<Message>,
+    ) {
+        use crate::privileged::{Level, privileges};
+        if retry.is_some() {
+            self.elevation_retry = retry;
+        }
+        match privileges().level() {
+            Level::Root => self.app.explorer.flash("bproc already runs as root"),
+            Level::Elevated => {
+                if let Some(retry) = self.elevation_retry.take() {
+                    let _ = self.retry(retry, update);
+                } else {
+                    self.app.explorer.toasts.push_action(
+                        ui::explorer::toasts::Severity::Info,
+                        format!(
+                            "Administrator rights active ({})",
+                            privileges().via().unwrap_or_default()
+                        ),
+                        "Give back",
+                        ui::explorer::UiRequest::Elevate(ElevateRequest::Drop),
+                    );
+                }
+            }
+            Level::Unprivileged => {
+                if self.elevate_dialog().is_some() {
+                    return;
+                }
+                self.app
+                    .explorer
+                    .overlays
+                    .push(ui::explorer::overlays::Overlay::Elevate(
+                        ui::explorer::overlays::elevate::ElevateDialog::new(reason),
+                    ));
+                update.commands.push(Command::concurrent(async {
+                    Some(Message::ElevationProbe(
+                        crate::privileged::elevate::probe().await,
+                    ))
+                }));
+            }
+        }
+    }
     /// Every couple of seconds while limits are remembered, let the service
     /// notice exited processes and place waiting limits. Skipped while other
     /// work is queued so it never crowds out user actions.
@@ -978,7 +1118,34 @@ impl Program for Application {
                     ));
                 }
                 self.sync_traffic();
+                let mut level = crate::privileged::privileges().watch();
+                self.show_level(*level.borrow_and_update());
+                update.subscriptions.push(Subscription::new(
+                    SubscriptionKey::new("privileges"),
+                    move |sender| async move {
+                        while level.changed().await.is_ok() {
+                            let current = *level.borrow_and_update();
+                            if sender
+                                .send(Message::PrivilegesChanged(current))
+                                .await
+                                .is_err()
+                            {
+                                return;
+                            }
+                        }
+                    },
+                ));
                 self.effect(Effect::Refresh, &mut update)?;
+                update.commands.push(Command::concurrent(async {
+                    let count = tokio::task::spawn_blocking(|| {
+                        crate::privileged::ownership::root_owned(
+                            &crate::privileged::ownership::candidates(),
+                        )
+                    })
+                    .await
+                    .unwrap_or(0);
+                    (count > 0).then_some(Message::RootOwned(count))
+                }));
                 // Restore saved limits now that toasts can be shown.
                 self.last_reconcile = Some(std::time::Instant::now());
                 self.effect(Effect::Reconcile, &mut update)?;
@@ -1100,8 +1267,24 @@ impl Program for Application {
                         match note {
                             services::Note::Success(text) => toasts.push(Severity::Success, text),
                             services::Note::Warning(text) => toasts.push(Severity::Warning, text),
+                            services::Note::Elevate(text) => toasts.push_action(
+                                Severity::Warning,
+                                text,
+                                "Elevate",
+                                ui::explorer::UiRequest::Elevate(ElevateRequest::Open {
+                                    reason: "Saved bandwidth limits need administrator rights."
+                                        .into(),
+                                }),
+                            ),
                             services::Note::Info(text) => self.app.explorer.flash(text),
                         }
+                    }
+                    if let Some(needed) = result.elevation {
+                        self.open_elevation(
+                            needed.reason,
+                            needed.retry.map(Retry::Throttle),
+                            &mut update,
+                        );
                     }
                     if generation == self.dialog_generation
                         && dialog_pid == self.app.throttle_dialog.target_pid
@@ -1122,6 +1305,59 @@ impl Program for Application {
                     }
                 }
             }
+            RuntimeEvent::Message(Message::ElevationProbe(probe)) => {
+                if let Some(dialog) = self.elevate_dialog() {
+                    dialog.probed(probe);
+                }
+            }
+            RuntimeEvent::Message(Message::ElevationDone(result)) => match result {
+                Ok(()) => {
+                    self.app
+                        .explorer
+                        .overlays
+                        .retain(|o| !matches!(o, ui::explorer::overlays::Overlay::Elevate(_)));
+                    if let Some(retry) = self.elevation_retry.take() {
+                        self.retry(retry, &mut update)?;
+                    }
+                }
+                Err(error) => match self.elevate_dialog() {
+                    Some(dialog) => dialog.failed(error),
+                    None => self.notify(format!("Failed: {error}")),
+                },
+            },
+            RuntimeEvent::Message(Message::RootOwned(count)) => {
+                self.app.explorer.toasts.push_action(
+                    ui::explorer::toasts::Severity::Warning,
+                    format!(
+                        "{count} file(s) from earlier sudo runs belong to root; the assistant may not read its sessions"
+                    ),
+                    "Fix",
+                    ui::explorer::UiRequest::Elevate(ElevateRequest::Repair),
+                );
+            }
+            RuntimeEvent::Message(Message::Repaired(result)) => match result {
+                Ok(count) => self.app.explorer.toasts.push(
+                    ui::explorer::toasts::Severity::Success,
+                    format!("Gave {count} file(s) back to you"),
+                ),
+                Err(error) => self.notify(format!("Failed: {error}")),
+            },
+            RuntimeEvent::Message(Message::PrivilegesChanged(level)) => {
+                self.show_level(level);
+                use ui::explorer::toasts::Severity;
+                let text = match level {
+                    crate::privileged::Level::Elevated => format!(
+                        "Administrator rights granted ({})",
+                        crate::privileged::privileges().via().unwrap_or_default()
+                    ),
+                    _ => "Administrator rights ended".to_string(),
+                };
+                self.app.explorer.toasts.push(Severity::Success, text);
+                // Re-place limits (or park them, when the rights ended) and
+                // refresh backend details right away.
+                self.last_reconcile = Some(std::time::Instant::now());
+                self.effect(Effect::Reconcile, &mut update)?;
+            }
             RuntimeEvent::Message(Message::Procs(snapshot)) => {
                 self.app.explorer.apply_snapshot(snapshot);
                 self.drain_explorer(&mut update)?;
@@ -1139,7 +1375,24 @@ impl Program for Application {
                 self.app.explorer.apply_detail(*detail);
             }
             RuntimeEvent::Message(Message::Report(report)) => {
+                let denied = report
+                    .outcomes
+                    .iter()
+                    .any(|o| o.result == Err(crate::procs::actions::ActionError::PermissionDenied));
+                let label = report.request.label();
                 self.app.explorer.apply_report(report);
+                // Another user's process: offer the rights instead of a dead end.
+                if denied && !crate::privileged::privileges().level().is_privileged() {
+                    self.app.explorer.toasts.push_action(
+                        ui::explorer::toasts::Severity::Warning,
+                        format!("{label} needs administrator rights for some processes"),
+                        "Elevate",
+                        ui::explorer::UiRequest::Elevate(ElevateRequest::Open {
+                            reason: "Acting on other users' processes needs administrator rights."
+                                .into(),
+                        }),
+                    );
+                }
                 self.drain_explorer(&mut update)?;
             }
             RuntimeEvent::Message(Message::Exported(result)) => {
@@ -1192,7 +1445,8 @@ impl Program for Application {
 /// Resources transferred into the interactive runtime as one lifecycle unit.
 pub(super) struct Startup {
     pub app: AppState,
-    pub manager: ThrottleManager,
+    /// Preferred (upload, download) throttle backends.
+    pub throttle_preferences: (Option<String>, Option<String>),
     pub config: config::Config,
     pub monitor: tokio::sync::mpsc::Receiver<MonitorUpdate>,
     pub monitor_commands: tokio::sync::mpsc::UnboundedSender<MonitorCommand>,
@@ -1258,7 +1512,7 @@ impl ExitSignals {
 pub(super) async fn run(startup: Startup) -> Result<()> {
     let Startup {
         app,
-        manager,
+        throttle_preferences,
         config,
         monitor,
         monitor_commands,
@@ -1286,19 +1540,16 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
             collector.shutdown();
             let _ = monitor_commands.send(MonitorCommand::Shutdown);
             let cleanup = tokio::task::spawn_blocking(move || {
-                let mut manager = manager;
-                let cleanup = manager.cleanup();
-                let joined = monitor_thread
+                monitor_thread
                     .join()
-                    .map_err(|_| anyhow::anyhow!("monitor thread panicked during startup cleanup"));
-                cleanup.and(joined)
+                    .map_err(|_| anyhow::anyhow!("monitor thread panicked during startup cleanup"))
             })
             .await;
             return Err(error.context(format!("startup cleanup: {cleanup:?}")));
         }
     };
     let service = Service::start(
-        manager,
+        throttle_preferences,
         config.clone(),
         monitor_commands.clone(),
         save,
@@ -1329,6 +1580,7 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         throttles: Default::default(),
         pending_throttles: 0,
         last_reconcile: None,
+        elevation_retry: None,
         receipts: OrderedReceipts::default(),
         dialog_generation: 0,
         in_flight_effects: 0,
@@ -1554,6 +1806,7 @@ mod tests {
             throttles: Default::default(),
             pending_throttles: 0,
             last_reconcile: None,
+            elevation_retry: None,
             receipts: Default::default(),
             dialog_generation: 0,
             in_flight_effects: 0,
@@ -2159,6 +2412,7 @@ mod tests {
                     throttles: Default::default(),
                     notes: vec![],
                     pending: 0,
+                    elevation: None,
                 }),
                 0,
                 Some(10),
@@ -2209,6 +2463,7 @@ mod tests {
                     throttles: Default::default(),
                     notes: vec![],
                     pending: 0,
+                    elevation: None,
                 }),
                 0,
                 Some(10),
@@ -2254,6 +2509,7 @@ mod tests {
                     throttles: Default::default(),
                     notes: vec![],
                     pending: 0,
+                    elevation: None,
                 }),
                 0,
                 Some(10),

@@ -27,15 +27,8 @@ const HINT_UNKNOWN: &str =
 
 /// Whether this process may lower nice values (raise priority).
 pub fn is_privileged() -> bool {
-    #[cfg(unix)]
-    {
-        // SAFETY: geteuid has no preconditions and cannot fail.
-        unsafe { libc::geteuid() == 0 }
-    }
-    #[cfg(not(unix))]
-    {
-        true
-    }
+    // With a privileged helper, renice runs there and may raise priority.
+    cfg!(not(unix)) || crate::privileged::privileges().level().is_privileged()
 }
 
 pub struct ReniceDialog {

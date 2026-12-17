@@ -7,6 +7,7 @@
 //! whatever is underneath.
 mod affinity;
 mod columns;
+pub mod elevate;
 pub mod menu;
 pub mod menus;
 mod renice;
@@ -38,6 +39,7 @@ pub enum Overlay {
     Help(help::HelpState),
     Settings(settings::SettingsState),
     WatchEditor(screens::WatchEditor),
+    Elevate(elevate::ElevateDialog),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +114,10 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, index: usize, state: &Exp
             widgets::backdrop(frame, area, index);
             d.draw(frame, area, index);
         }
+        Overlay::Elevate(d) => {
+            widgets::backdrop(frame, area, index);
+            d.draw(frame, area, index);
+        }
     }
 }
 
@@ -131,5 +137,6 @@ pub fn handle(
         Overlay::Renice(d) => d.handle(index, event, state),
         Overlay::Affinity(d) => d.handle(index, event, state),
         Overlay::Columns(d) => d.handle(index, event, state),
+        Overlay::Elevate(d) => d.handle(index, event, state),
     }
 }

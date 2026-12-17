@@ -475,6 +475,11 @@ impl Config {
     }
 }
 
+/// bproc's config directory, if it can be determined.
+pub fn config_dir_path() -> Option<PathBuf> {
+    config_dir().ok()
+}
+
 fn config_dir() -> Result<PathBuf> {
     if let Some(home) = sudo_invoker().map(|i| i.home) {
         return Ok(platform_config_dir(&home));

@@ -69,6 +69,8 @@ pub enum UiRequest {
     Legacy(LegacyRequest),
     /// Talk to the assistant (see `assistant.rs`).
     Assistant(assistant::AssistantRequest),
+    /// Get or give back administrator rights.
+    Elevate(overlays::elevate::ElevateRequest),
     Quit,
 }
 
@@ -99,7 +101,7 @@ pub const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 /// Network note shown while packet capture looks unavailable.
 pub const CAPTURE_PRIVILEGE_NOTE: &str =
-    "Per-process bandwidth needs packet-capture privileges — run with sudo";
+    "Per-process bandwidth needs packet-capture privileges — press A for administrator rights";
 
 /// Environment supplied by the runtime for drawing.
 #[derive(Debug, Clone, Default)]
@@ -132,6 +134,8 @@ pub struct ExplorerState {
     pub traffic: TrafficType,
     /// Explains missing network data (e.g. capture needs root).
     pub network_note: Option<String>,
+    /// How bproc holds administrator rights ("sudo", "root"), if it does.
+    pub admin: Option<String>,
     /// Processes the last snapshot could only partly read (permissions).
     pub permission_limited: usize,
     pub pointer: Pointer,
@@ -173,6 +177,7 @@ impl ExplorerState {
             paused: false,
             traffic: TrafficType::All,
             network_note: None,
+            admin: None,
             permission_limited: 0,
             pointer: Pointer::default(),
             flash: None,
@@ -1103,6 +1108,13 @@ impl ExplorerState {
                 }
             }
             Action::Export => self.overlays.push(overlays::export_menu(self)),
+            Action::Elevate => self.request(UiRequest::Elevate(
+                overlays::elevate::ElevateRequest::Open {
+                    reason: "Administrator rights let bproc show every process in full, \
+                             capture all traffic and limit bandwidth."
+                        .into(),
+                },
+            )),
             Action::Throttle => {
                 if let Some(key) = selected {
                     let name = self.name_of(&key);

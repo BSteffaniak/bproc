@@ -17,6 +17,7 @@ pub use base::SysinfoSampler;
 
 /// Raw measurements for one tick. Rates are computed by the sampler from the
 /// previous tick it observed; the collector only orchestrates timing.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct RawSample {
     pub system: SystemSnapshot,
     pub processes: Vec<ProcessEntry>,

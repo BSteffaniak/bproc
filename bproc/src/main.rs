@@ -34,7 +34,7 @@ mod monitor {
     }
 
     /// Update data sent from monitoring thread to UI thread
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
     pub struct MonitorUpdateData {
         pub acquired_at: u64,
         pub process_map: ProcessMap,
@@ -208,7 +208,7 @@ mod monitor {
     }
 
     /// Update data sent from monitoring thread to UI thread
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
     pub struct MonitorUpdateData {
         pub acquired_at: u64,
         pub process_map: ProcessMap,
@@ -283,6 +283,7 @@ mod monitor {
     }
 }
 
+mod privileged;
 mod process;
 mod procs;
 #[cfg(any(
@@ -304,7 +305,7 @@ use crate::backends::throttle::{
     detect_download_backends, detect_upload_backends, select_download_backend,
     select_upload_backend,
 };
-use crate::monitor::{MonitorCommand, MonitorUpdate, NetworkMonitor};
+use crate::monitor::{MonitorCommand, MonitorUpdate};
 use crate::process::ThrottleLimit;
 use crate::ui::AppState;
 
@@ -637,16 +638,80 @@ async fn run_cli_mode(args: &Args) -> Result<()> {
     Ok(())
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     // Parse CLI arguments
-    let mut args = Args::parse();
+    let args = Args::parse();
 
     if std::env::var("RUST_LOG").is_ok() {
         pretty_env_logger::formatted_builder()
             .parse_default_env()
             .init();
     }
+
+    // The privileged helper (started by `sudo bproc`, sudo, pkexec, the
+    // macOS dialog or UAC) runs its own runtime.
+    if let Some(cli::Command::Broker(broker)) = &args.command {
+        return privileged::broker::main(broker.clone());
+    }
+
+    // `sudo bproc`: fork the privileged helper and continue as the invoking
+    // user, before any thread exists. The UI and the assistant never run as
+    // root; privileged work goes to the helper.
+    #[cfg(unix)]
+    let split = if hosts_assistant_or_ui(&args) {
+        privileged::split::invoker()
+            .map(|invoker| privileged::split::split(&invoker))
+            .transpose()?
+    } else {
+        None
+    };
+    #[cfg(not(unix))]
+    let split: Option<()> = None;
+
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async_main(args, split))
+}
+
+/// Interactive explorer or `bproc ask`: the modes that host the assistant.
+#[cfg(unix)]
+fn hosts_assistant_or_ui(args: &Args) -> bool {
+    let interactive = args.command.is_none() && args.pid.is_none() && !args.list_backends;
+    #[cfg(feature = "assistant")]
+    let ask = matches!(args.command, Some(cli::Command::Ask(_)));
+    #[cfg(not(feature = "assistant"))]
+    let ask = false;
+    interactive || ask
+}
+
+#[cfg(unix)]
+type Split = privileged::split::Split;
+#[cfg(not(unix))]
+type Split = ();
+
+/// Connect the UI to the helper `split` forked.
+#[cfg(unix)]
+async fn attach_split(split: Split) -> Result<()> {
+    use anyhow::Context;
+    split.stream.set_nonblocking(true)?;
+    let stream = tokio::net::UnixStream::from_std(split.stream)?;
+    let (read, write) = stream.into_split();
+    let client = bproc_broker::Client::connect(read, write, &privileged::build_id())
+        .await
+        .context("connecting to bproc's privileged helper")?;
+    privileged::split::reap(split.broker_pid);
+    privileged::privileges().attach(client, "sudo", None);
+    Ok(())
+}
+
+async fn async_main(mut args: Args, split: Option<Split>) -> Result<()> {
+    #[cfg(unix)]
+    if let Some(split) = split {
+        attach_split(split).await?;
+    }
+    #[cfg(not(unix))]
+    let _ = split;
 
     if let Some(command) = args.command.take() {
         return cli::run(command).await;
@@ -695,7 +760,7 @@ async fn main() -> Result<()> {
     // A first guess; the runtime clears it as soon as packets are attributed
     // (e.g. macOS with ChmodBPF access works without root).
     #[cfg(all(unix, feature = "monitor-pnet"))]
-    if unsafe { libc::geteuid() } != 0 {
+    if !privileged::privileges().level().is_privileged() {
         app.explorer.network_note = Some(ui::explorer::CAPTURE_PRIVILEGE_NOTE.into());
     }
     // Windows polls per-process traffic without pnet.
@@ -768,52 +833,22 @@ async fn main() -> Result<()> {
         log::info!("Using socket mapper from CLI: {}", pref);
     }
 
-    // Select and create backends with preferences
-    let upload_backend = select_upload_backend(upload_preference);
-    let download_backend = select_download_backend(download_preference);
+    // Bandwidth limits live with the privileged helper; the throttle service
+    // hands it these preferences whenever one connects.
+    let throttle_preferences = (
+        upload_preference.map(String::from),
+        download_preference.map(String::from),
+    );
 
-    // Show backend status
-    log::error!("🔥 bproc v0.6.0 - Backend Status:");
-    log::error!("");
-
-    if let Some(ref backend) = upload_backend {
-        log::error!("  ✅ Upload throttling:   {} (available)", backend.name());
-    } else {
-        log::error!("  ⚠️  Upload throttling:   Not available");
-        #[cfg(target_os = "linux")]
-        log::error!("      → Install 'tc' (traffic control) and enable cgroups");
-    }
-
-    if let Some(ref backend) = download_backend {
-        log::error!("  ✅ Download throttling: {} (available)", backend.name());
-    } else {
-        log::error!("  ⚠️  Download throttling: Not available");
-        #[cfg(target_os = "linux")]
-        log::error!("      → Enable 'ifb' kernel module (see IFB_SETUP.md)");
-    }
-
-    if let Some(reason) = crate::backends::throttle::unavailable_reason() {
-        log::error!("  ⚠️  {reason}");
-    }
-    log::error!("");
-
-    if upload_backend.is_none() && download_backend.is_none() {
-        log::error!("⚠️  Warning: No throttling backends available!");
-        log::error!(
-            "   Network monitoring will work, but you won't be able to throttle processes."
-        );
-        log::error!("");
-    }
-
-    // Create managers with selected backends
-    let throttle_manager = ThrottleManager::new(upload_backend, download_backend);
-
-    // Create monitoring channels for async communication
+    // Network monitoring runs wherever bproc sees the most traffic: in the
+    // helper once there is one, in this process until then.
     let (monitor_cmd_tx, monitor_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<MonitorCommand>();
     let (monitor_update_tx, monitor_update_rx) = tokio::sync::mpsc::channel::<MonitorUpdate>(32);
-
-    // Create monitor and move it to background thread
-    let monitor = NetworkMonitor::with_socket_mapper(socket_mapper_preference)?;
+    let monitor_thread = privileged::network::spawn(
+        socket_mapper_preference.map(String::from),
+        monitor_cmd_rx,
+        monitor_update_tx,
+    );
 
     // Saved throttles are restored by the throttle service once the TUI is
     // up (and re-applied whenever a matching process starts), so failures
@@ -822,14 +857,11 @@ async fn main() -> Result<()> {
         log::info!("Skipping throttle restoration (--no-restore flag)");
     }
 
-    // Spawn monitoring thread with ownership of monitor
-    let monitor_thread = std::thread::spawn(move || {
-        monitor.run_monitoring_loop(monitor_cmd_rx, monitor_update_tx);
-    });
-    log::info!("Spawned background monitoring thread");
-
     let refresh = std::time::Duration::from_millis(config.explorer.refresh_ms.max(250));
-    let (collector, procs) = crate::procs::collector::spawn(refresh);
+    let (collector, procs) = crate::procs::collector::spawn_with(
+        Box::new(privileged::ops::process::RoutedSampler::new()),
+        refresh,
+    );
 
     // Run the app with channel receivers. bmux's TUI runtime runs on
     // switchy_async's native executor; bproc's own commands still use Tokio
@@ -839,7 +871,7 @@ async fn main() -> Result<()> {
         collector,
         procs,
         app,
-        manager: throttle_manager,
+        throttle_preferences,
         config,
         monitor: monitor_update_rx,
         monitor_commands: monitor_cmd_tx,
