@@ -92,7 +92,9 @@ pub async fn elevate(method: Method, password: Option<String>, reason: &str) -> 
     if privileges().level().is_privileged() {
         return Ok(());
     }
-    let elevated = start(method, password, reason).await?;
+    let reason = reason.to_string();
+    let elevated =
+        super::on_connection_runtime(async move { start(method, password, &reason).await }).await?;
     privileges().attach(elevated.client, method.label(), elevated.keepalive);
     Ok(())
 }

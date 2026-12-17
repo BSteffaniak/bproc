@@ -298,6 +298,43 @@ impl Privileges {
     }
 }
 
+/// The runtime every broker connection lives on.
+///
+/// A [`Client`]'s reader and writer tasks run on the runtime it connects on,
+/// and so does the I/O of the stream it talks over. They must keep running
+/// for as long as the connection is used, from any thread. The runtime that
+/// happens to be current where elevation starts (the TUI's current-thread
+/// runtime) only runs while its own thread polls it: when that thread waits
+/// on something that needs the broker (quitting joins the throttle service,
+/// whose last act is a broker call), every reply stops and both wait forever.
+/// This runtime has its own worker and lives as long as the process.
+fn connection_runtime() -> &'static tokio::runtime::Runtime {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .thread_name("bproc-broker-io")
+            .enable_all()
+            .build()
+            .expect("start the broker connection runtime")
+    })
+}
+
+/// Start a broker connection (launch, connect, introduce) on
+/// [`connection_runtime`], whatever runtime the caller runs on.
+pub(crate) async fn on_connection_runtime<T: Send + 'static>(
+    connect: impl Future<Output = Result<T, String>> + Send + 'static,
+) -> Result<T, String> {
+    connection_runtime()
+        .spawn(connect)
+        .await
+        .unwrap_or_else(|error| {
+            Err(format!(
+                "connecting to the privileged helper failed: {error}"
+            ))
+        })
+}
+
 /// Whether `error` (anyhow chain) says elevation is needed.
 pub fn needs_elevation(error: &anyhow::Error) -> bool {
     error
@@ -325,6 +362,58 @@ mod tests {
         ));
         let (read, write) = tokio::io::split(ui);
         Client::connect(read, write, &build_id()).await.unwrap()
+    }
+
+    /// Elevating on demand starts the connection from the TUI's
+    /// current-thread runtime; quitting then blocks that runtime's only
+    /// thread until the throttle service's last broker call returns. The
+    /// connection must keep working without that thread.
+    #[cfg(unix)]
+    #[test]
+    fn a_connection_started_on_a_runtime_that_then_blocks_still_answers() {
+        // The broker, in its own process in real use: its own runtime here.
+        let helper = tokio::runtime::Runtime::new().unwrap();
+        let (ui_end, helper_end) = std::os::unix::net::UnixStream::pair().unwrap();
+        helper_end.set_nonblocking(true).unwrap();
+        helper.spawn(async move {
+            let (read, write) = tokio::net::UnixStream::from_std(helper_end)
+                .unwrap()
+                .into_split();
+            let peer = bproc_broker::Peer {
+                pid: Some(std::process::id()),
+                ..Default::default()
+            };
+            broker::serve(peer, read, write).await
+        });
+
+        let ui = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        ui.block_on(async move {
+            let client = on_connection_runtime(async move {
+                ui_end.set_nonblocking(true).map_err(|e| e.to_string())?;
+                let stream = tokio::net::UnixStream::from_std(ui_end).map_err(|e| e.to_string())?;
+                let (read, write) = stream.into_split();
+                Client::connect(read, write, &build_id())
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+            .await
+            .unwrap();
+
+            // Block this runtime's thread on a call made from another
+            // thread, as the shutdown join does. The deadline only turns a
+            // hang into a failure.
+            let (done, answered) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = done.send(client.blocking_call(ops::system::Hello));
+            });
+            let reply = answered
+                .recv_timeout(std::time::Duration::from_secs(60))
+                .expect("the broker call hung while the runtime that connected was blocked");
+            assert_eq!(reply.unwrap().pid, std::process::id());
+        });
     }
 
     #[tokio::test(flavor = "multi_thread")]

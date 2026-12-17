@@ -693,14 +693,18 @@ type Split = ();
 /// Connect the UI to the helper `split` forked.
 #[cfg(unix)]
 async fn attach_split(split: Split) -> Result<()> {
-    use anyhow::Context;
-    split.stream.set_nonblocking(true)?;
-    let stream = tokio::net::UnixStream::from_std(split.stream)?;
-    let (read, write) = stream.into_split();
-    let client = bproc_broker::Client::connect(read, write, &privileged::build_id())
-        .await
-        .context("connecting to bproc's privileged helper")?;
-    privileged::split::reap(split.broker_pid);
+    let Split { stream, broker_pid } = split;
+    let client = privileged::on_connection_runtime(async move {
+        stream.set_nonblocking(true).map_err(|e| e.to_string())?;
+        let stream = tokio::net::UnixStream::from_std(stream).map_err(|e| e.to_string())?;
+        let (read, write) = stream.into_split();
+        bproc_broker::Client::connect(read, write, &privileged::build_id())
+            .await
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|error| anyhow::anyhow!("connecting to bproc's privileged helper: {error}"))?;
+    privileged::split::reap(broker_pid);
     privileged::privileges().attach(client, "sudo", None);
     Ok(())
 }
