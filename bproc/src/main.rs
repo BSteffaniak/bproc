@@ -285,7 +285,7 @@ mod monitor {
 
 mod process;
 mod procs;
-#[cfg(any(feature = "monitor-pnet", test))]
+#[cfg(any(feature = "monitor-pnet", target_os = "windows", test))]
 mod traffic_classifier;
 mod tui_runtime;
 mod ui;

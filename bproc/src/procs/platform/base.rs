@@ -128,7 +128,7 @@ fn resolve_user(users: &mut Users, loaded: &mut Instant, uid: Option<u32>) -> Op
     let find = |users: &Users| {
         users
             .iter()
-            .find(|u| **u.id() == uid)
+            .find(|u| user_uid(u) == Some(uid))
             .map(|u| u.name().to_string())
     };
     if let Some(name) = find(users) {
@@ -176,8 +176,12 @@ fn identity(pid: Pid, process: &Process, boot_shift: i64) -> Identity {
     }
     #[allow(unused_mut)]
     let mut ppid = process.parent().map(|p| p.as_u32() as i32);
+    // Windows identifies owners by SID, not a numeric uid.
+    #[cfg(not(windows))]
     #[allow(unused_mut)]
     let mut uid = process.user_id().map(|u| **u);
+    #[cfg(windows)]
+    let uid: Option<u32> = None;
     #[allow(unused_mut)]
     let mut fallback_start = false;
     // Without root, PROC_PIDTBSDINFO is denied for other users' processes and
@@ -393,5 +397,18 @@ impl Sampler for SysinfoSampler {
 
     fn priming_delay(&self) -> Option<Duration> {
         Some(PRIMING_DELAY)
+    }
+}
+
+/// A user's numeric id (Windows has SIDs instead).
+fn user_uid(user: &sysinfo::User) -> Option<u32> {
+    #[cfg(not(windows))]
+    {
+        Some(**user.id())
+    }
+    #[cfg(windows)]
+    {
+        let _ = user;
+        None
     }
 }

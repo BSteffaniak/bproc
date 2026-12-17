@@ -135,7 +135,7 @@ impl ProcessInfo {
     }
 
     /// Populate connections for this process from the connection map
-    #[cfg(feature = "monitor-pnet")]
+    #[cfg(any(feature = "monitor-pnet", target_os = "windows"))]
     pub fn populate_connections(
         &mut self,
         connection_map: &crate::backends::process::ConnectionMap,
