@@ -657,6 +657,10 @@ impl Application {
                 UiRequest::Quit => update.lifecycle = Lifecycle::Exit,
                 UiRequest::Legacy(legacy) => match legacy {
                     LegacyRequest::OpenThrottle { pid, name } => {
+                        if let Some(reason) = crate::backends::throttle::unavailable_reason() {
+                            self.app.explorer.flash(reason);
+                            continue;
+                        }
                         let key = match self.throttle_identity(pid) {
                             Ok(key) => key,
                             Err(error) => {
@@ -670,6 +674,16 @@ impl Application {
                         self.app.throttle_dialog.reset();
                         self.app.throttle_dialog.target_pid = Some(pid);
                         self.app.throttle_dialog.target_name = Some(name);
+                        // Editing an existing limit starts from its current values.
+                        if let Some(active) = self.throttles.get(&pid) {
+                            let kb = |bytes: u64| (bytes.div_ceil(1024)).max(1).to_string();
+                            if let Some(limit) = active.download_limit {
+                                self.app.throttle_dialog.download_input = kb(limit);
+                            }
+                            if let Some(limit) = active.upload_limit {
+                                self.app.throttle_dialog.upload_input = kb(limit);
+                            }
+                        }
                         self.app.show_throttle_dialog = true;
                         self.dialog_generation += 1;
                     }

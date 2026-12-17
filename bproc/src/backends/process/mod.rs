@@ -22,6 +22,7 @@ pub trait ProcessUtils: Send + Sync {
     fn get_all_processes(&self) -> Result<Vec<ProcessEntry>>;
 
     /// Get socket-to-PID mapping for network connections
+    #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     fn get_connection_map(&self) -> Result<ConnectionMap>;
 
     /// Refresh internal caches (e.g., process list)
@@ -43,6 +44,7 @@ pub struct ProcessEntry {
 }
 
 /// Complete connection map including socket inodes and connections
+#[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
 #[derive(Debug, Clone, Default)]
 pub struct ConnectionMap {
     /// Socket inode -> (PID, process name) mapping
@@ -66,6 +68,7 @@ pub struct ConnectionEntry {
     pub local_port: u16,
     pub remote_addr: IpAddr,
     pub remote_port: u16,
+    #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     pub inode: u64,
     #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     pub state: String, // "Established", "Listen", etc.

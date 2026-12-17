@@ -205,6 +205,23 @@ impl ThrottleManager {
         // Store process name for tracking
         self.process_names.insert(pid, process_name.clone());
 
+        // Re-applying with a direction left empty clears that direction's
+        // previous limit, so the dialog's "unlimited" means what it says.
+        if limit.upload_limit.is_some() || limit.download_limit.is_some() {
+            if limit.upload_limit.is_none()
+                && let Some(name) = self.upload_backend_map.remove(&pid)
+                && let Some(backend) = self.upload_backends.get_mut(&name)
+            {
+                backend.remove_upload_throttle(pid)?;
+            }
+            if limit.download_limit.is_none()
+                && let Some(name) = self.download_backend_map.remove(&pid)
+                && let Some(backend) = self.download_backends.get_mut(&name)
+            {
+                backend.remove_download_throttle(pid)?;
+            }
+        }
+
         // Apply upload throttle if specified AND default backend set
         if let Some(upload_limit) = limit.upload_limit {
             if let Some(backend_name) = &self.default_upload.clone() {

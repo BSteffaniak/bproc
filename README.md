@@ -2,9 +2,9 @@
 
 **A mouse-first terminal process explorer with per-process network monitoring and experimental bandwidth control, in Rust.**
 
-bproc is an htop-class process monitor and manager. Every process is listed with CPU, memory, disk and network columns. You can sort, filter, mark, signal, renice, inspect and watch processes from the keyboard or entirely with the mouse. Captured traffic is attributed to processes, so the same table shows per-process bandwidth. On Linux, optional backends enforce upload and download limits through cgroups, eBPF and traffic-control tools. Scriptable `ps`, `tree`, `signal` and `watch` subcommands share the same columns, filter language and watch rules as the TUI.
+bproc is an htop-class process monitor and manager. Every process is listed with CPU, memory, disk and network columns. You can sort, filter, mark, signal, renice, inspect and watch processes from the keyboard or entirely with the mouse. Captured traffic is attributed to processes, so the same table shows per-process bandwidth. Upload and download limits are enforced on Linux through cgroups, eBPF and traffic-control tools, and on macOS through PF and dummynet. Scriptable `ps`, `tree`, `signal` and `watch` subcommands share the same columns, filter language and watch rules as the TUI.
 
-> **Experimental software.** Monitoring attribution and rate enforcement depend on the OS, kernel, privileges, network topology and selected backend. This is not a security boundary and does not guarantee exact accounting. Test policies in a disposable Linux environment before applying them to important workloads.
+> **Experimental software.** Monitoring attribution and rate enforcement depend on the OS, kernel, privileges, network topology and selected backend. This is not a security boundary and does not guarantee exact accounting. Test policies on a disposable workload before applying them to important ones.
 
 ## Capabilities
 
@@ -27,9 +27,10 @@ bproc is an htop-class process monitor and manager. Every process is listed with
 
 - Per-process download and upload rates and totals, interface views and filters, and bandwidth history graphs.
 - Local/internet traffic classification. Here, **local** means private, loopback, link-local, unspecified or IPv4 limited-broadcast address space. It does not mean physical proximity or a routing-table lookup.
-- Per-process throttling (Linux): eBPF ingress/egress token buckets with cgroup-scoped configuration, and alternative HTB, IFB, police and nftables backends behind Cargo features.
+- Per-process throttling on Linux: eBPF ingress/egress token buckets with cgroup-scoped configuration, and alternative HTB, IFB, police and nftables backends behind Cargo features.
+- Per-process throttling on macOS: built in, no extra features or installs. See [Throttling on macOS](#throttling-on-macos).
 
-The default build enables monitoring only. macOS has a monitoring backend but no bandwidth-control backend. On Windows, per-process traffic is polled without packet capture, and the Linux enforcement guidance below does not apply.
+The default Linux build enables monitoring only. On Windows, per-process traffic is polled without packet capture, and the Linux enforcement guidance below does not apply.
 
 ## Build
 
@@ -73,7 +74,7 @@ IFB is required only for the IFB download backend, not for every download implem
 
 ```sh
 ./target/release/bproc            # process explorer; network columns need capture privileges
-sudo ./target/release/bproc       # adds per-process bandwidth (and throttling on Linux)
+sudo ./target/release/bproc       # adds per-process bandwidth and throttling
 ```
 
 **Mouse.** Everything is clickable:
@@ -116,7 +117,7 @@ Hovering over the table briefly holds the row order so rows do not move under th
 
 ### Unprivileged vs sudo
 
-Without root, the explorer shows every process you can see. Details that other users' processes keep private are marked as limited. Per-process bandwidth needs packet-capture privileges. bproc shows a note when capture seems unavailable and removes it once traffic is attributed, for example on macOS with ChmodBPF access. Throttling needs root on Linux.
+Without root, the explorer shows every process you can see. Details that other users' processes keep private are marked as limited. Per-process bandwidth needs packet-capture privileges. bproc shows a note when capture seems unavailable and removes it once traffic is attributed, for example on macOS with ChmodBPF access. Throttling needs root.
 
 Under `sudo`, bproc reads and writes the invoking user's config, not root's, and hands created files back to that user. Exports work the same way. So an elevated session shares your rules, columns and saved throttles, and leaves no root-owned files behind.
 
@@ -142,7 +143,22 @@ Use the throttle dialog (`t`, or Throttle in a row's menu) to set limits for a p
 sudo ./target/release/bproc --no-restore --no-save   # evaluation: don't restore or save throttles
 ```
 
+To change a limit, open the dialog again: it starts from the current values, and clearing a field removes that direction's limit.
+
 By default, throttles active at exit are saved and restored on the next start. A saved throttle is re-applied to the same process (same PID and start time). Otherwise it goes to exactly one process with the same executable and command line. An entry that matches several processes, or has no executable path, is skipped with a warning and never applied to every process with the same name. `--no-save` affects throttles only. Explorer settings and watch rules are still saved.
+
+### Throttling on macOS
+
+Run bproc with `sudo`, select a process and press `t`. Nothing else needs to be installed or configured: bproc uses the `pfctl` and `dnctl` tools that ship with macOS.
+
+- **What is limited.** All TCP and UDP traffic (including QUIC/HTTP3) of the process **and its child processes**, on every interface (Wi-Fi, Ethernet, VPN). Browsers and Electron apps do their networking in helper processes, so throttle the app's main process. If a child is throttled separately, its own limit applies to it instead.
+- **Traffic type.** All, Internet only or Local only, using the same address classes as the traffic views.
+- **How it works.** Each limit is a dummynet pipe. PF rules send the process's sockets into it, and bproc rescans connections every second, so new connections are limited within about a second.
+- **Your PF setup is left alone.** Rules live in their own anchor, `com.apple/bproc`. The main ruleset and other tools' anchors are never replaced. PF is enabled with a reference that is released on exit, so it returns to its earlier state. Pipes use the reserved numbers 45000–45999.
+- **After a crash.** Leftover rules and pipes are removed the next time a limit is applied. To remove them by hand: `sudo pfctl -a com.apple/bproc -F all` and `sudo dnctl pipe delete <n>` for each pipe in `sudo dnctl list`.
+- **If limits have no effect.** Another tool may have replaced PF's main ruleset, which removes Apple's anchor points. bproc detects this and says so. Restore the ruleset with `sudo pfctl -f /etc/pf.conf`.
+
+To see what bproc loaded: `sudo pfctl -a com.apple/bproc -s dummynet` and `sudo dnctl list`.
 
 ### Configuration
 

@@ -285,7 +285,12 @@ mod monitor {
 
 mod process;
 mod procs;
-#[cfg(any(feature = "monitor-pnet", target_os = "windows", test))]
+#[cfg(any(
+    feature = "monitor-pnet",
+    target_os = "windows",
+    target_os = "macos",
+    test
+))]
 mod traffic_classifier;
 mod tui_runtime;
 mod ui;
@@ -775,6 +780,7 @@ async fn main() -> Result<()> {
         log::error!("  ✅ Upload throttling:   {} (available)", backend.name());
     } else {
         log::error!("  ⚠️  Upload throttling:   Not available");
+        #[cfg(target_os = "linux")]
         log::error!("      → Install 'tc' (traffic control) and enable cgroups");
     }
 
@@ -782,9 +788,13 @@ async fn main() -> Result<()> {
         log::error!("  ✅ Download throttling: {} (available)", backend.name());
     } else {
         log::error!("  ⚠️  Download throttling: Not available");
+        #[cfg(target_os = "linux")]
         log::error!("      → Enable 'ifb' kernel module (see IFB_SETUP.md)");
     }
 
+    if let Some(reason) = crate::backends::throttle::unavailable_reason() {
+        log::error!("  ⚠️  {reason}");
+    }
     log::error!("");
 
     if upload_backend.is_none() && download_backend.is_none() {

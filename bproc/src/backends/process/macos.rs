@@ -7,6 +7,7 @@ use sysinfo::{Pid, System};
 
 /// macOS process utilities with pluggable socket mapping
 pub struct MacOSProcessUtils {
+    #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     socket_mapper: Box<dyn SocketMapperBackend>,
     #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     socket_mapper_name: String,

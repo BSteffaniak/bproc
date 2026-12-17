@@ -14,6 +14,13 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 // Constants from sys/proc_info.h (not exposed by libproc crate)
 const INI_IPV4: u8 = 0x1;
 
+/// Transport protocol of an Internet socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) enum SocketProtocol {
+    Tcp,
+    Udp,
+}
+
 // TCP state constants from netinet/tcp_fsm.h
 const TCPS_CLOSED: i32 = 0;
 const TCPS_LISTEN: i32 = 1;
@@ -45,11 +52,8 @@ impl LibprocSocketMapper {
     }
 
     /// Enumerate all network connections using libproc API
+    #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     fn enumerate_connections() -> Result<ConnectionMap> {
-        use libproc::libproc::bsd_info::BSDInfo;
-        use libproc::libproc::file_info::{ListFDs, ProcFDType, pidfdinfo};
-        use libproc::libproc::net_info::{SocketFDInfo, SocketInfoKind};
-        use libproc::libproc::proc_pid::{listpidinfo, pidinfo};
         use libproc::processes;
 
         let mut socket_to_pid = HashMap::new();
@@ -64,69 +68,19 @@ impl LibprocSocketMapper {
 
         for pid in pids {
             let pid = pid as i32;
-
-            // Get process name
+            let sockets = Self::process_sockets(pid);
+            if sockets.is_empty() {
+                continue;
+            }
             let process_name =
                 libproc::libproc::proc_pid::name(pid).unwrap_or_else(|_| format!("PID {}", pid));
-
-            // Get BSD info to know how many FDs
-            let info = match pidinfo::<BSDInfo>(pid, 0) {
-                Ok(info) => info,
-                Err(_) => continue, // Process may have exited
-            };
-
-            // List all file descriptors for this PID
-            let fds = match listpidinfo::<ListFDs>(pid, info.pbi_nfiles as usize) {
-                Ok(fds) => fds,
-                Err(_) => continue, // Process may have exited
-            };
-
-            // Filter for socket FDs and get socket info
-            for fd in fds {
-                if let ProcFDType::Socket = fd.proc_fdtype.into() {
-                    // Get socket info for this FD
-                    let sock_info: Result<SocketFDInfo, _> = pidfdinfo(pid, fd.proc_fd);
-
-                    if let Ok(sock_info) = sock_info {
-                        // Check socket kind (TCP vs UDP vs Unix, etc.)
-                        let kind = SocketInfoKind::from(sock_info.psi.soi_kind);
-
-                        match kind {
-                            SocketInfoKind::Tcp => {
-                                // TCP socket - extract from pri_tcp
-                                if let Some(entry) =
-                                    Self::parse_tcp_socket(pid, &process_name, &sock_info)
-                                {
-                                    let inode = entry.inode;
-                                    socket_to_pid.insert(inode, (pid, process_name.clone()));
-
-                                    if entry.local_addr.is_ipv6() {
-                                        tcp6_connections.push(entry);
-                                    } else {
-                                        tcp_connections.push(entry);
-                                    }
-                                }
-                            }
-                            SocketInfoKind::In => {
-                                // Generic IP socket (typically UDP)
-                                if let Some(entry) =
-                                    Self::parse_in_socket(pid, &process_name, &sock_info)
-                                {
-                                    let inode = entry.inode;
-                                    socket_to_pid.insert(inode, (pid, process_name.clone()));
-
-                                    if entry.local_addr.is_ipv6() {
-                                        udp6_connections.push(entry);
-                                    } else {
-                                        udp_connections.push(entry);
-                                    }
-                                }
-                            }
-                            _ => {
-                                // Ignore other socket types (Unix domain, etc.)
-                            }
-                        }
-                    }
+            for (protocol, entry) in sockets {
+                socket_to_pid.insert(entry.inode, (pid, process_name.clone()));
+                match (protocol, entry.local_addr.is_ipv6()) {
+                    (SocketProtocol::Tcp, false) => tcp_connections.push(entry),
+                    (SocketProtocol::Tcp, true) => tcp6_connections.push(entry),
+                    (SocketProtocol::Udp, false) => udp_connections.push(entry),
+                    (SocketProtocol::Udp, true) => udp6_connections.push(entry),
                 }
             }
         }
@@ -138,6 +92,66 @@ impl LibprocSocketMapper {
             udp_connections,
             udp6_connections,
         })
+    }
+
+    /// Internet sockets owned by one process. Empty if the process exited or
+    /// cannot be inspected (other users' processes need root).
+    pub(crate) fn process_sockets(pid: i32) -> Vec<(SocketProtocol, ConnectionEntry)> {
+        use libproc::libproc::bsd_info::BSDInfo;
+        use libproc::libproc::file_info::{ListFDs, ProcFDType, pidfdinfo};
+        use libproc::libproc::net_info::{SocketFDInfo, SocketInfoKind};
+        use libproc::libproc::proc_pid::{listpidinfo, pidinfo};
+
+        let Ok(info) = pidinfo::<BSDInfo>(pid, 0) else {
+            return Vec::new();
+        };
+        let Ok(fds) = listpidinfo::<ListFDs>(pid, info.pbi_nfiles as usize) else {
+            return Vec::new();
+        };
+
+        let mut sockets = Vec::new();
+        for fd in fds {
+            if !matches!(fd.proc_fdtype.into(), ProcFDType::Socket) {
+                continue;
+            }
+            let Ok(sock_info) = pidfdinfo::<SocketFDInfo>(pid, fd.proc_fd) else {
+                continue;
+            };
+            match SocketInfoKind::from(sock_info.psi.soi_kind) {
+                SocketInfoKind::Tcp => {
+                    if let Some(entry) = Self::parse_tcp_socket(pid, "", &sock_info) {
+                        sockets.push((SocketProtocol::Tcp, entry));
+                    }
+                }
+                // Generic IP socket (typically UDP)
+                SocketInfoKind::In => {
+                    if let Some(entry) = Self::parse_in_socket(pid, "", &sock_info) {
+                        sockets.push((SocketProtocol::Udp, entry));
+                    }
+                }
+                // Unix domain and other socket types carry no IP traffic.
+                _ => {}
+            }
+        }
+        sockets
+    }
+
+    /// Parent PID of every process that can be inspected.
+    pub(crate) fn parent_pids() -> Result<HashMap<i32, i32>> {
+        use libproc::libproc::bsd_info::BSDInfo;
+        use libproc::libproc::proc_pid::pidinfo;
+        use libproc::processes;
+
+        let pids = processes::pids_by_type(processes::ProcFilter::All)
+            .context("Failed to list processes")?;
+        Ok(pids
+            .into_iter()
+            .filter_map(|pid| {
+                let pid = pid as i32;
+                let info = pidinfo::<BSDInfo>(pid, 0).ok()?;
+                Some((pid, info.pbi_ppid as i32))
+            })
+            .collect())
     }
 
     /// Parse TCP socket info into ConnectionEntry

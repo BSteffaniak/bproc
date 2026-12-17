@@ -11,6 +11,9 @@ pub mod upload;
 #[cfg(target_os = "linux")]
 pub mod linux_tc_utils;
 
+#[cfg(target_os = "macos")]
+pub mod macos_pf;
+
 #[cfg(target_os = "linux")]
 pub mod linux_nft_utils;
 
@@ -22,6 +25,19 @@ pub use linux_ebpf_utils::{BpfAttachMethod, BpfConfig, init_bpf_config};
 
 // Re-export manager
 pub use manager::ThrottleManager;
+
+/// Why bandwidth limits cannot be applied on this host right now, phrased for
+/// the user (e.g. "needs root"). `None` when nothing obvious is in the way.
+pub fn unavailable_reason() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        macos_pf::unavailable_reason_now()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
 
 /// Throttle statistics for a process/cgroup
 #[derive(Debug, Clone, Default)]

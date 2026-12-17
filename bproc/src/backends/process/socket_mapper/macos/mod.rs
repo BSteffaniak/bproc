@@ -4,6 +4,7 @@ mod libproc;
 mod lsof;
 
 pub use libproc::LibprocSocketMapper;
+pub(crate) use libproc::SocketProtocol;
 pub use lsof::LsofSocketMapper;
 
 use super::{SocketMapperBackend, SocketMapperInfo};

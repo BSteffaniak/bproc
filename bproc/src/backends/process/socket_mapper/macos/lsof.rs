@@ -17,6 +17,7 @@ use std::process::Command;
 /// pseudo-inodes by hashing the connection tuple.
 pub struct LsofSocketMapper;
 
+#[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
 impl LsofSocketMapper {
     pub fn new() -> Result<Self> {
         if !Self::is_available() {

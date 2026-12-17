@@ -6,6 +6,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 /// Traffic category - Internet vs Local network
+#[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrafficCategory {
     /// Internet/WAN traffic (public IPs)
@@ -51,6 +52,7 @@ fn is_unique_local_ipv6(ip: &Ipv6Addr) -> bool {
 /// Categorize traffic based on remote IP address
 ///
 /// This is the main entry point for monitor backends to use.
+#[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
 pub fn categorize_traffic(remote_ip: &IpAddr) -> TrafficCategory {
     if is_local_traffic(remote_ip) {
         TrafficCategory::Local

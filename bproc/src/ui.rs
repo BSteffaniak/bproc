@@ -1146,7 +1146,7 @@ fn draw_throttle_dialog(f: &mut PaintCx<'_, '_>, area: Rect, app: &mut AppState)
         crate::process::TrafficType::Local => "Local Only",
     };
 
-    let dialog_text = vec![
+    let mut dialog_text = vec![
         line(""),
         line(vec![
             Span::styled("Download Limit (KB/s): ", download_style),
@@ -1194,6 +1194,17 @@ fn draw_throttle_dialog(f: &mut PaintCx<'_, '_>, area: Rect, app: &mut AppState)
             Style::default().fg(Color::BrightBlack),
         )),
     ];
+    // macOS limits follow the process's connections, including those of its
+    // child processes (browsers and Electron apps do their networking there).
+    if cfg!(target_os = "macos") {
+        dialog_text.insert(
+            dialog_text.len() - 1,
+            line(Span::styled(
+                "Includes child processes · empty field = no limit",
+                Style::default().fg(Color::BrightBlack),
+            )),
+        );
+    }
 
     let dialog_rows = dialog_text.len() as u16;
     let dialog_widget = (

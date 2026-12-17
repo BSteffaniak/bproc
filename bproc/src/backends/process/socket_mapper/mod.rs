@@ -37,6 +37,7 @@ pub trait SocketMapperBackend: Send + Sync {
     /// - Linux reads /proc filesystem
     /// - macOS calls lsof or libproc
     /// - Windows uses netstat or WMI
+    #[cfg_attr(not(feature = "monitor-pnet"), allow(dead_code))]
     fn get_connection_map(&self) -> Result<ConnectionMap>;
 }
 
