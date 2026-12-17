@@ -1,0 +1,15 @@
+[package]
+name = "bproc-broker"
+version = "0.1.0"
+edition = "2024"
+description = "Typed request/feed protocol between bproc's unprivileged UI and its privileged broker"
+
+[dependencies]
+log = "0.4.28"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0.12"
+tokio = { version = "1", features = ["io-util", "macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }

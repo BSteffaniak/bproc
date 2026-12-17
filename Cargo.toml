@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["bproc", "bproc-assistant", "bproc-common", "xtask"]
+members = ["bproc", "bproc-assistant", "bproc-broker", "bproc-common", "xtask"]
 # bproc-ebpf must be excluded because it targets bpfel-unknown-none (no_std)
 # and cannot be built with the workspace's default target
 # It shares workspace dependencies via its own Cargo.toml
