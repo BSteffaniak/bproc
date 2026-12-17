@@ -21,8 +21,74 @@ pub enum ClientError {
     NoHello,
 }
 
-type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, Fault>>>>>;
-type Streams = Arc<Mutex<HashMap<u64, mpsc::UnboundedSender<Result<Value, Fault>>>>>;
+/// What the connection's tasks share with its handles: who waits for which
+/// reply or feed, and whether the connection is gone.
+#[derive(Default)]
+struct Waiters {
+    pending: Mutex<HashMap<u64, oneshot::Sender<Result<Value, Fault>>>>,
+    streams: Mutex<HashMap<u64, mpsc::UnboundedSender<Result<Value, Fault>>>>,
+    closed: AtomicBool,
+}
+
+impl Waiters {
+    fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::SeqCst)
+    }
+
+    /// Wait for the reply to call `id`, unless the connection is gone.
+    fn expect_reply(&self, id: u64) -> Result<oneshot::Receiver<Result<Value, Fault>>, Fault> {
+        let (tx, rx) = oneshot::channel();
+        let mut pending = lock(&self.pending);
+        // Checked under the lock `close` drains: no waiter is ever added
+        // after the drain, where nothing would answer it.
+        if self.is_closed() {
+            return Err(Fault::disconnected());
+        }
+        pending.insert(id, tx);
+        Ok(rx)
+    }
+
+    /// Receive feed `id`'s items, unless the connection is gone.
+    fn expect_items(
+        &self,
+        id: u64,
+    ) -> Result<mpsc::UnboundedReceiver<Result<Value, Fault>>, Fault> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut streams = lock(&self.streams);
+        if self.is_closed() {
+            return Err(Fault::disconnected());
+        }
+        streams.insert(id, tx);
+        Ok(rx)
+    }
+
+    /// The connection is gone: fail every waiter, now and from now on.
+    fn close(&self) {
+        let pending: Vec<_> = {
+            let mut pending = lock(&self.pending);
+            self.closed.store(true, Ordering::SeqCst);
+            pending.drain().map(|(_, waiter)| waiter).collect()
+        };
+        for waiter in pending {
+            let _ = waiter.send(Err(Fault::disconnected()));
+        }
+        let streams: Vec<_> = lock(&self.streams).drain().map(|(_, tx)| tx).collect();
+        for tx in streams {
+            let _ = tx.send(Err(Fault::disconnected()));
+        }
+    }
+}
+
+/// Closes the connection when a connection task ends, however it ends:
+/// a task dropped with its runtime never reaches code after its loop, and
+/// its waiters would otherwise wait forever.
+struct CloseOnDrop(Arc<Waiters>);
+
+impl Drop for CloseOnDrop {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
 
 /// A connection to a broker. Cheap to clone; usable from async code and,
 /// through the `blocking_*` methods, from plain threads.
@@ -33,15 +99,15 @@ pub struct Client {
 
 struct Inner {
     out: mpsc::UnboundedSender<Frame>,
-    pending: Pending,
-    streams: Streams,
+    waiters: Arc<Waiters>,
     next_id: AtomicU64,
-    closed: Arc<AtomicBool>,
 }
 
 impl Client {
     /// Introduce ourselves over `reader`/`writer` and start the connection.
-    /// Must be called inside a Tokio runtime; the connection's tasks run there.
+    /// Must be called inside a Tokio runtime; the connection's tasks run
+    /// there, so that runtime must keep running while the client is used.
+    /// Once they stop, every call fails with [`Fault::disconnected`].
     pub async fn connect<R, W>(
         mut reader: R,
         mut writer: W,
@@ -78,37 +144,40 @@ impl Client {
         }
 
         let (out, mut outgoing) = mpsc::unbounded_channel::<Frame>();
-        let pending: Pending = Arc::default();
-        let streams: Streams = Arc::default();
-        let closed = Arc::new(AtomicBool::new(false));
+        let waiters = Arc::new(Waiters::default());
 
-        tokio::spawn(async move {
-            while let Some(frame) = outgoing.recv().await {
-                if let Err(error) = wire::write_frame(&mut writer, &frame).await {
-                    log::warn!("broker connection write failed: {error}");
-                    break;
+        tokio::spawn({
+            // A frame that cannot be written is never answered.
+            let close = CloseOnDrop(Arc::clone(&waiters));
+            async move {
+                let _close = close;
+                while let Some(frame) = outgoing.recv().await {
+                    if let Err(error) = wire::write_frame(&mut writer, &frame).await {
+                        log::warn!("broker connection write failed: {error}");
+                        break;
+                    }
                 }
             }
         });
         tokio::spawn({
-            let pending = Arc::clone(&pending);
-            let streams = Arc::clone(&streams);
-            let closed = Arc::clone(&closed);
+            let close = CloseOnDrop(Arc::clone(&waiters));
             async move {
+                let waiters = Arc::clone(&close.0);
+                let _close = close;
                 loop {
                     match wire::read_frame(&mut reader).await {
                         Ok(Frame::Reply { id, result }) => {
-                            if let Some(waiter) = lock(&pending).remove(&id) {
+                            if let Some(waiter) = lock(&waiters.pending).remove(&id) {
                                 let _ = waiter.send(result);
                             }
                         }
                         Ok(Frame::Item { id, item }) => {
-                            if let Some(tx) = lock(&streams).get(&id) {
+                            if let Some(tx) = lock(&waiters.streams).get(&id) {
                                 let _ = tx.send(Ok(item));
                             }
                         }
                         Ok(Frame::Closed { id, fault }) => {
-                            if let Some(tx) = lock(&streams).remove(&id)
+                            if let Some(tx) = lock(&waiters.streams).remove(&id)
                                 && let Some(fault) = fault
                             {
                                 let _ = tx.send(Err(fault));
@@ -122,30 +191,21 @@ impl Client {
                         }
                     }
                 }
-                closed.store(true, Ordering::SeqCst);
-                for (_, waiter) in lock(&pending).drain() {
-                    let _ = waiter.send(Err(Fault::disconnected()));
-                }
-                for (_, tx) in lock(&streams).drain() {
-                    let _ = tx.send(Err(Fault::disconnected()));
-                }
             }
         });
 
         Ok(Self {
             inner: Arc::new(Inner {
                 out,
-                pending,
-                streams,
+                waiters,
                 next_id: AtomicU64::new(1),
-                closed,
             }),
         })
     }
 
     /// Whether the broker is gone.
     pub fn is_closed(&self) -> bool {
-        self.inner.closed.load(Ordering::SeqCst) || self.inner.out.is_closed()
+        self.inner.waiters.is_closed() || self.inner.out.is_closed()
     }
 
     fn send_call(
@@ -157,8 +217,7 @@ impl Client {
             return Err(Fault::disconnected());
         }
         let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
-        let (tx, rx) = oneshot::channel();
-        lock(&self.inner.pending).insert(id, tx);
+        let rx = self.inner.waiters.expect_reply(id)?;
         if self
             .inner
             .out
@@ -169,7 +228,7 @@ impl Client {
             })
             .is_err()
         {
-            lock(&self.inner.pending).remove(&id);
+            lock(&self.inner.waiters.pending).remove(&id);
             return Err(Fault::disconnected());
         }
         Ok(rx)
@@ -199,18 +258,22 @@ impl Client {
         }
         let args = serde_json::to_value(&stream).map_err(Fault::failed)?;
         let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
-        let (tx, rx) = mpsc::unbounded_channel();
-        lock(&self.inner.streams).insert(id, tx);
-        self.inner
+        let rx = self.inner.waiters.expect_items(id)?;
+        if self
+            .inner
             .out
             .send(Frame::Open {
                 id,
                 name: S::NAME.to_string(),
                 args,
             })
-            .map_err(|_| Fault::disconnected())?;
+            .is_err()
+        {
+            lock(&self.inner.waiters.streams).remove(&id);
+            return Err(Fault::disconnected());
+        }
         let out = self.inner.out.clone();
-        let streams = Arc::clone(&self.inner.streams);
+        let waiters = Arc::clone(&self.inner.waiters);
         Ok(Subscription {
             items: Items::Remote(rx),
             control: ControlTx::Remote {
@@ -218,7 +281,7 @@ impl Client {
                 id,
             },
             on_drop: Some(Box::new(move || {
-                lock(&streams).remove(&id);
+                lock(&waiters.streams).remove(&id);
                 let _ = out.send(Frame::Cancel { id });
             })),
             _stream: PhantomData,

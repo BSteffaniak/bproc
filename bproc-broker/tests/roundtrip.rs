@@ -67,8 +67,33 @@ impl StreamHandler<Ctx> for Count {
     }
 }
 
+/// Answers once the test lets it: it reports on `started` that it runs, and
+/// returns when the test drops its end of `release`.
+#[derive(Serialize, Deserialize)]
+struct Gate;
+impl Request for Gate {
+    const NAME: &'static str = "test.gate";
+    const PRIVILEGE: Privilege = Privilege::Preferred;
+    type Output = ();
+}
+type GateChannels = (std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>);
+static GATE: Mutex<Option<GateChannels>> = Mutex::new(None);
+impl Handler<Ctx> for Gate {
+    fn handle(self, _: &mut Ctx, _: &Peer) -> Result<(), Fault> {
+        let (started, release) = GATE.lock().unwrap().take().expect("gate armed");
+        started.send(()).unwrap();
+        let _ = release.recv();
+        Ok(())
+    }
+}
+
 fn registry() -> Arc<Registry<Ctx>> {
-    Arc::new(Registry::new().request::<Add>().stream::<Count>())
+    Arc::new(
+        Registry::new()
+            .request::<Add>()
+            .request::<Gate>()
+            .stream::<Count>(),
+    )
 }
 
 async fn connected() -> (Client, tokio::task::JoinHandle<()>) {
@@ -151,6 +176,58 @@ async fn a_dead_broker_fails_calls_instead_of_hanging() {
     let fault = client.call(Add(1)).await.unwrap_err();
     assert_eq!(fault.code, FaultCode::Disconnected);
     assert!(client.is_closed());
+}
+
+/// A call in flight when the runtime driving the client's connection goes
+/// away fails; it does not wait forever for a reply nobody will read.
+#[test]
+fn calls_fail_when_the_connection_runtime_goes_away() {
+    let server_runtime = tokio::runtime::Runtime::new().unwrap();
+    let client_runtime = tokio::runtime::Runtime::new().unwrap();
+    // Declared after the server's runtime, so a failing test drops `release`
+    // (letting the handler finish) before that runtime waits for it.
+    let (started_tx, started) = std::sync::mpsc::channel();
+    let (release, release_rx) = std::sync::mpsc::channel();
+    *GATE.lock().unwrap() = Some((started_tx, release_rx));
+    let (client_io, server_io) = tokio::io::duplex(64 * 1024);
+    server_runtime.spawn(async move {
+        let (r, w) = tokio::io::split(server_io);
+        let _ = serve(
+            registry(),
+            Arc::new(Mutex::new(Ctx::default())),
+            Peer::default(),
+            "build-1",
+            r,
+            w,
+        )
+        .await;
+    });
+    let client = client_runtime.block_on(async move {
+        let (r, w) = tokio::io::split(client_io);
+        Client::connect(r, w, "build-1").await.unwrap()
+    });
+
+    let (done, answered) = std::sync::mpsc::channel();
+    let caller = client.clone();
+    std::thread::spawn(move || {
+        let _ = done.send(caller.blocking_call(Gate));
+    });
+    // The broker has the call; its reply can only come back through the
+    // client's runtime, which now goes away.
+    started.recv().unwrap();
+    drop(client_runtime);
+
+    // The deadline only turns a hang into a failure.
+    let result = answered
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .expect("the call hung after its connection's runtime went away");
+    assert_eq!(result.unwrap_err().code, FaultCode::Disconnected);
+    assert!(client.is_closed());
+    assert_eq!(
+        client.blocking_call(Add(1)).unwrap_err().code,
+        FaultCode::Disconnected
+    );
+    drop(release);
 }
 
 #[test]
