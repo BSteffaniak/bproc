@@ -1,5 +1,6 @@
 //! Single-owner serialized side effects. Requests are admitted synchronously in update order;
 //! BMUX commands only await receipts and never own/cancel a kernel mutation.
+use super::remembered::Remembered;
 use super::*;
 use crate::backends::ActiveThrottle;
 use crate::process::{ThrottleLimit, TrafficType};
@@ -36,6 +37,9 @@ pub(super) enum Effect {
         rules: Vec<crate::procs::watch::WatchRule>,
     },
     Refresh,
+    /// Re-place remembered limits: notice throttled processes that exited and
+    /// apply waiting limits to matching processes. Also the startup restore.
+    Reconcile,
     /// Final save. Carries the explorer state too, so a SaveSettings that was
     /// rejected while the service was busy still reaches disk on exit.
     Shutdown {
@@ -52,6 +56,17 @@ pub(super) struct ServiceResult {
     pub close_throttle: bool,
     pub backend: BackendInfo,
     pub throttles: HashMap<i32, ActiveThrottle>,
+    /// Extra notices (restores, exits) shown as their own toasts.
+    pub notes: Vec<Note>,
+    /// Remembered limits waiting for their process.
+    pub pending: usize,
+}
+/// A notice from background throttle work.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Note {
+    Success(String),
+    Info(String),
+    Warning(String),
 }
 struct Request {
     sequence: u64,
@@ -69,11 +84,13 @@ impl Service {
         config: config::Config,
         monitor: tokio::sync::mpsc::UnboundedSender<MonitorCommand>,
         save: bool,
+        restore: bool,
         socket_mapper: Option<String>,
     ) -> Self {
         let (tx, rx) = std::sync::mpsc::sync_channel::<Request>(32);
         let thread = std::thread::spawn(move || {
             let mut owner = Owner {
+                remembered: Remembered::from_saved(config.get_throttles(), restore),
                 manager,
                 config,
                 monitor,
@@ -155,6 +172,7 @@ impl Service {
 }
 struct Owner {
     manager: ThrottleManager,
+    remembered: Remembered,
     config: config::Config,
     monitor: tokio::sync::mpsc::UnboundedSender<MonitorCommand>,
     save: bool,
@@ -166,6 +184,132 @@ impl Owner {
     fn persist(&self) -> Result<()> {
         if self.save {
             self.config.save()?;
+        }
+        Ok(())
+    }
+    /// Write remembered limits to the config file now, so a crash does not
+    /// lose them.
+    fn save_throttles(&mut self) -> Result<()> {
+        self.config.clear_throttles();
+        for (pid, throttle) in self.remembered.to_config() {
+            self.config.set_throttle(pid, throttle);
+        }
+        self.persist()
+    }
+    /// Remember a limit that was just applied to `pid`.
+    fn remember(&mut self, request: &ThrottleRequest) -> Result<()> {
+        let identity = saved_identity(request.pid);
+        self.remembered.applied(
+            request.pid,
+            config::SavedThrottle {
+                process_name: request.name.clone(),
+                exe: identity.exe,
+                start_time: identity.start_time,
+                cmdline: identity.cmdline,
+                upload_limit: request.limit.upload_limit,
+                download_limit: request.limit.download_limit,
+                traffic_type: request.limit.traffic_type,
+            },
+        );
+        self.save_throttles()
+    }
+    fn reconcile(&mut self, notes: &mut Vec<Note>) -> Result<()> {
+        let mut changed = false;
+
+        // Throttled processes that exited (or whose PID was reused).
+        let exited: Vec<i32> = self
+            .remembered
+            .applied
+            .iter()
+            .filter(|(pid, saved)| {
+                let now = crate::procs::actions::current_start_time(**pid);
+                match saved.start_time {
+                    Some(start) => now != Some(start),
+                    None => now.is_none(),
+                }
+            })
+            .map(|(pid, _)| *pid)
+            .collect();
+        for pid in exited {
+            if let Err(error) = self.manager.remove_throttle(pid) {
+                log::warn!("Failed to clear limit of exited PID {pid}: {error:#}");
+            }
+            changed = true;
+            if let Some(saved) = self.remembered.exited(pid) {
+                notes.push(Note::Info(format!(
+                    "{} exited; its limit applies again when it restarts",
+                    saved.process_name
+                )));
+            }
+        }
+
+        // Waiting limits.
+        let first = !self.remembered.reported;
+        self.remembered.reported = true;
+        if !self.remembered.pending.is_empty() {
+            if let Some(reason) = crate::backends::throttle::unavailable_reason() {
+                if first {
+                    notes.push(Note::Warning(format!(
+                        "{} saved limit(s) not applied: {reason}",
+                        self.remembered.pending.len()
+                    )));
+                }
+            } else {
+                let running: Vec<_> = crate::restore::running_processes()
+                    .into_iter()
+                    .filter(|r| {
+                        !self.remembered.applied.contains_key(&r.pid)
+                            && !self.remembered.failed.contains(&(r.pid, r.start_time))
+                    })
+                    .collect();
+                for (saved_pid, saved) in self.remembered.pending.clone() {
+                    let single = HashMap::from([(saved_pid, saved.clone())]);
+                    let plan = crate::restore::plan(&single, &running);
+                    if first {
+                        notes.extend(plan.skipped.iter().cloned().map(Note::Warning));
+                    }
+                    let Some((pid, _)) = plan.targets.first().copied() else {
+                        continue;
+                    };
+                    if self.remembered.applied.contains_key(&pid) {
+                        continue; // Two waiting limits matched one process.
+                    }
+                    let request = ThrottleRequest {
+                        pid,
+                        name: saved.process_name.clone(),
+                        limit: ThrottleLimit {
+                            upload_limit: saved.upload_limit,
+                            download_limit: saved.download_limit,
+                            traffic_type: saved.traffic_type,
+                        },
+                    };
+                    match self
+                        .manager
+                        .throttle_process(pid, request.name.clone(), &request.limit)
+                    {
+                        Ok(()) => {
+                            self.remember(&request)?;
+                            changed = true;
+                            notes.push(Note::Success(format!(
+                                "Throttle applied to {} (PID {pid}) from saved limits",
+                                saved.process_name
+                            )));
+                        }
+                        Err(error) => {
+                            if let Some(start) = crate::procs::actions::current_start_time(pid) {
+                                self.remembered.failed.insert((pid, start));
+                            }
+                            notes.push(Note::Warning(format!(
+                                "Could not apply saved limit to {} (PID {pid}): {error:#}",
+                                saved.process_name
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+        if changed {
+            self.save_throttles()?;
         }
         Ok(())
     }
@@ -208,6 +352,7 @@ impl Owner {
     fn apply(&mut self, sequence: u64, effect: Effect) -> ServiceResult {
         let mut dialog = None;
         let mut close_throttle = false;
+        let mut notes = Vec::new();
         let result: Result<Option<String>> = (|| {
             match effect {
                 Effect::Apply(request) => {
@@ -222,6 +367,7 @@ impl Owner {
                         request.name.clone(),
                         &request.limit,
                     )?;
+                    self.remember(&request)?;
                     Ok(Some(format!(
                         "Throttle applied to {} (PID {})",
                         request.name, request.pid
@@ -280,6 +426,7 @@ impl Owner {
                             request.name.clone(),
                             &request.limit,
                         )?;
+                        self.remember(&request)?;
                         close_throttle = true;
                         Ok(Some(format!(
                             "Throttle applied to {} (PID {})",
@@ -303,6 +450,8 @@ impl Owner {
                 }
                 Effect::Remove { pid, name } => {
                     self.manager.remove_throttle(pid)?;
+                    self.remembered.forget(pid);
+                    self.save_throttles()?;
                     Ok(Some(format!(
                         "Throttle removed from {} (PID {})",
                         name, pid
@@ -367,6 +516,10 @@ impl Owner {
                     Ok(None)
                 }
                 Effect::Refresh => Ok(None),
+                Effect::Reconcile => {
+                    self.reconcile(&mut notes)?;
+                    Ok(None)
+                }
                 Effect::Shutdown {
                     filters,
                     traffic,
@@ -377,24 +530,8 @@ impl Owner {
                     self.config.traffic_view_mode = traffic;
                     self.config.explorer = *settings;
                     self.config.watch_rules = rules;
-                    if self.save {
-                        self.config.clear_throttles();
-                        for (pid, throttle) in self.manager.get_all_throttles() {
-                            let identity = saved_identity(pid);
-                            self.config.set_throttle(
-                                pid,
-                                config::SavedThrottle {
-                                    exe: identity.exe,
-                                    start_time: identity.start_time,
-                                    cmdline: identity.cmdline,
-                                    process_name: throttle.process_name,
-                                    upload_limit: throttle.upload_limit,
-                                    download_limit: throttle.download_limit,
-                                },
-                            );
-                        }
-                        self.persist()?;
-                    }
+                    // Live and waiting limits; saving is a no-op with --no-save.
+                    self.save_throttles()?;
                     Ok(None)
                 }
             }
@@ -409,6 +546,8 @@ impl Owner {
             close_throttle,
             backend: self.backend(),
             throttles: self.manager.get_all_throttles(),
+            notes,
+            pending: self.remembered.pending.len(),
         }
     }
 }
@@ -520,6 +659,8 @@ mod tests {
                     backend_stats: Default::default(),
                 },
                 throttles: Default::default(),
+                notes: vec![],
+                pending: 0,
             });
         });
         let result = tokio::time::timeout(
@@ -543,6 +684,7 @@ mod tests {
         let (monitor, _receiver) = tokio::sync::mpsc::unbounded_channel();
         let mut owner = Owner {
             manager: ThrottleManager::new(None, None),
+            remembered: Default::default(),
             config: config::Config::default(),
             monitor,
             save: false,
@@ -586,10 +728,43 @@ mod tests {
         assert_eq!(owner.manager.get_default_backends(), (None, None));
     }
     #[test]
+    fn reconcile_moves_exited_limits_to_waiting_and_reports_them() {
+        let (monitor, _receiver) = tokio::sync::mpsc::unbounded_channel();
+        let mut owner = Owner {
+            manager: ThrottleManager::new(None, None),
+            remembered: Default::default(),
+            config: config::Config::default(),
+            monitor,
+            save: false,
+            pending_resolution: None,
+            socket_mapper: None,
+            socket_mappers: vec![],
+        };
+        owner.remembered.reported = true;
+        let saved = config::SavedThrottle {
+            process_name: "gone".into(),
+            exe: Some("/bin/gone".into()),
+            start_time: Some(1),
+            upload_limit: Some(1024),
+            traffic_type: TrafficType::Internet,
+            ..Default::default()
+        };
+        owner.remembered.applied(999_999, saved.clone());
+        let result = owner.apply(1, Effect::Reconcile);
+        assert_eq!(result.pending, 1);
+        assert!(matches!(&result.notes[..], [Note::Info(text)] if text.contains("gone exited")));
+        assert_eq!(owner.config.get_throttles().get(&999_999), Some(&saved));
+        // Removing it while waiting is not possible from the table, but a
+        // second reconcile must not report the exit again.
+        let result = owner.apply(2, Effect::Reconcile);
+        assert!(result.notes.iter().all(|n| !matches!(n, Note::Info(_))));
+    }
+    #[test]
     fn shutdown_persists_explorer_state_even_after_a_rejected_save() {
         let (monitor, _receiver) = tokio::sync::mpsc::unbounded_channel();
         let mut owner = Owner {
             manager: ThrottleManager::new(None, None),
+            remembered: Default::default(),
             config: config::Config::default(),
             monitor,
             save: false,

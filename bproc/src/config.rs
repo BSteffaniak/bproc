@@ -10,7 +10,7 @@ const CONFIG_DIR: &str = ".config/bproc";
 const CONFIG_FILE: &str = "throttles.json";
 
 /// Saved throttle configuration for a process
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SavedThrottle {
     pub process_name: String,
     /// Executable path; restoration matches name + exe because PIDs do not
@@ -26,6 +26,10 @@ pub struct SavedThrottle {
     pub cmdline: Option<String>,
     pub upload_limit: Option<u64>,
     pub download_limit: Option<u64>,
+    /// Which traffic the limits apply to; files written before this field
+    /// existed load as `All`, which is what they enforced.
+    #[serde(default)]
+    pub traffic_type: crate::process::TrafficType,
 }
 
 /// Configuration file structure
@@ -671,6 +675,7 @@ mod tests {
                 cmdline: None,
                 upload_limit: Some(1000000),
                 download_limit: Some(5000000),
+                traffic_type: crate::process::TrafficType::Internet,
             },
         );
 
@@ -679,6 +684,19 @@ mod tests {
 
         let deserialized: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(deserialized.throttles.len(), 1);
+        assert_eq!(
+            deserialized.throttles[&1234].traffic_type,
+            crate::process::TrafficType::Internet
+        );
         assert!(deserialized.auto_restore);
+    }
+
+    #[test]
+    fn saved_throttles_without_a_traffic_type_load_as_all() {
+        let entry: SavedThrottle = serde_json::from_str(
+            r#"{"process_name":"curl","upload_limit":1024,"download_limit":null}"#,
+        )
+        .unwrap();
+        assert_eq!(entry.traffic_type, crate::process::TrafficType::All);
     }
 }

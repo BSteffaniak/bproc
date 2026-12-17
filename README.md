@@ -145,7 +145,9 @@ sudo ./target/release/bproc --no-restore --no-save   # evaluation: don't restore
 
 To change a limit, open the dialog again: it starts from the current values, and clearing a field removes that direction's limit.
 
-By default, throttles active at exit are saved and restored on the next start. A saved throttle is re-applied to the same process (same PID and start time). Otherwise it goes to exactly one process with the same executable and command line. An entry that matches several processes, or has no executable path, is skipped with a warning and never applied to every process with the same name. `--no-save` affects throttles only. Explorer settings and watch rules are still saved.
+Limits persist. They are saved as soon as they change (with their traffic type) and restored on the next start: on the same process (same PID and start time) if it is still running, otherwise on exactly one process with the same executable and command line. A limit whose process is not running yet waits and is applied when the process starts. The same happens when a throttled process exits while bproc is running, so a relaunched app is limited again, with a toast each time. A limit that matches several processes, or has no executable path, is never applied to every process with the same name. If limits cannot be applied (for example, bproc was started without `sudo`), a warning says why and they are kept for next time. Removing a limit (`r`) forgets it for good.
+
+`--no-restore` starts without saved limits. `--no-save` affects throttles only. Explorer settings and watch rules are still saved.
 
 ### Throttling on macOS
 

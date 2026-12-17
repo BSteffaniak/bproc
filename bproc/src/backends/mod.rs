@@ -36,7 +36,10 @@ pub struct ActiveThrottle {
     // Retained domain metadata for platform collectors and diagnostics.
     #[allow(dead_code)]
     pub pid: i32,
+    // Read by the assistant (list_throttles).
+    #[cfg_attr(not(feature = "assistant"), allow(dead_code))]
     pub process_name: String,
     pub upload_limit: Option<u64>,   // bytes/sec
     pub download_limit: Option<u64>, // bytes/sec
+    pub traffic_type: crate::process::TrafficType,
 }

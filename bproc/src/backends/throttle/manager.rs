@@ -26,6 +26,9 @@ pub struct ThrottleManager {
     // Track process names for each PID
     process_names: HashMap<i32, String>,
 
+    // Which traffic each PID's limits apply to
+    traffic_types: HashMap<i32, crate::process::TrafficType>,
+
     // Default backend for NEW throttles
     default_upload: Option<String>,
     default_download: Option<String>,
@@ -62,6 +65,7 @@ impl ThrottleManager {
             upload_backend_map: HashMap::new(),
             download_backend_map: HashMap::new(),
             process_names: HashMap::new(),
+            traffic_types: HashMap::new(),
             default_upload,
             default_download,
         }
@@ -204,6 +208,7 @@ impl ThrottleManager {
 
         // Store process name for tracking
         self.process_names.insert(pid, process_name.clone());
+        self.traffic_types.insert(pid, limit.traffic_type);
 
         // Re-applying with a direction left empty clears that direction's
         // previous limit, so the dialog's "unlimited" means what it says.
@@ -326,6 +331,7 @@ impl ThrottleManager {
 
         // Clean up process name
         self.process_names.remove(&pid);
+        self.traffic_types.remove(&pid);
 
         if !errors.is_empty() {
             return Err(anyhow::anyhow!(
@@ -345,11 +351,13 @@ impl ThrottleManager {
         for backend in self.upload_backends.values() {
             for (pid, upload_limit) in backend.get_all_throttles() {
                 let process_name = self.process_names.get(&pid).cloned().unwrap_or_default();
+                let traffic_type = self.traffic_types.get(&pid).copied().unwrap_or_default();
                 throttles.entry(pid).or_insert_with(|| ActiveThrottle {
                     pid,
                     process_name,
                     upload_limit: Some(upload_limit),
                     download_limit: None,
+                    traffic_type,
                 });
                 if let Some(throttle) = throttles.get_mut(&pid) {
                     throttle.upload_limit = Some(upload_limit);
@@ -361,11 +369,13 @@ impl ThrottleManager {
         for backend in self.download_backends.values() {
             for (pid, download_limit) in backend.get_all_throttles() {
                 let process_name = self.process_names.get(&pid).cloned().unwrap_or_default();
+                let traffic_type = self.traffic_types.get(&pid).copied().unwrap_or_default();
                 throttles.entry(pid).or_insert_with(|| ActiveThrottle {
                     pid,
                     process_name,
                     upload_limit: None,
                     download_limit: Some(download_limit),
+                    traffic_type,
                 });
                 if let Some(throttle) = throttles.get_mut(&pid) {
                     throttle.download_limit = Some(download_limit);

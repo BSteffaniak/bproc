@@ -855,6 +855,7 @@ fn throttle_json(throttle: &ActiveThrottle) -> Value {
     json!({
         "download_limit": throttle.download_limit.map(fmt::rate),
         "upload_limit": throttle.upload_limit.map(fmt::rate),
+        "traffic": format!("{:?}", throttle.traffic_type).to_lowercase(),
     })
 }
 

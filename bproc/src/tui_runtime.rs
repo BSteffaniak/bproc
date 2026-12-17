@@ -1,5 +1,6 @@
 //! BMUX owns scheduling, terminal ingress, and committed presentation. All kernel/config
 //! effects are serialized by `services`; update only performs local state transitions.
+mod remembered;
 mod services;
 use crate::backends::throttle::{BackendInfo, ThrottleManager};
 use crate::{
@@ -447,6 +448,10 @@ struct Application {
     committed_regions: Vec<ui::ClickableRegion>,
     router: bmux_tui::interaction::InteractionRouter,
     throttles: std::collections::HashMap<i32, crate::backends::ActiveThrottle>,
+    /// Remembered limits waiting for their process (from the last receipt).
+    pending_throttles: usize,
+    /// When the throttle service last reconciled remembered limits.
+    last_reconcile: Option<std::time::Instant>,
     receipts: OrderedReceipts<(ServiceResult, u64, Option<i32>)>,
     dialog_generation: u64,
     in_flight_effects: usize,
@@ -683,6 +688,12 @@ impl Application {
                             if let Some(limit) = active.upload_limit {
                                 self.app.throttle_dialog.upload_input = kb(limit);
                             }
+                            self.app.throttle_dialog.traffic_type_index = match active.traffic_type
+                            {
+                                crate::process::TrafficType::All => 0,
+                                crate::process::TrafficType::Internet => 1,
+                                crate::process::TrafficType::Local => 2,
+                            };
                         }
                         self.app.show_throttle_dialog = true;
                         self.dialog_generation += 1;
@@ -888,6 +899,22 @@ impl Application {
             ))),
         }
     }
+    /// Every couple of seconds while limits are remembered, let the service
+    /// notice exited processes and place waiting limits. Skipped while other
+    /// work is queued so it never crowds out user actions.
+    fn maybe_reconcile(&mut self, update: &mut Update<Message>) -> Result<()> {
+        const INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
+        if (self.throttles.is_empty() && self.pending_throttles == 0)
+            || self.in_flight_effects > 0
+            || self
+                .last_reconcile
+                .is_some_and(|at| at.elapsed() < INTERVAL)
+        {
+            return Ok(());
+        }
+        self.last_reconcile = Some(std::time::Instant::now());
+        self.effect(Effect::Reconcile, update).map(|_| ())
+    }
     /// Queue `effect`; its sequence when the service accepted it.
     fn effect(&mut self, effect: Effect, update: &mut Update<Message>) -> Result<Option<u64>> {
         // Bound accepted-but-unconsumed receipts as well as the service's FIFO.
@@ -952,6 +979,9 @@ impl Program for Application {
                 }
                 self.sync_traffic();
                 self.effect(Effect::Refresh, &mut update)?;
+                // Restore saved limits now that toasts can be shown.
+                self.last_reconcile = Some(std::time::Instant::now());
+                self.effect(Effect::Reconcile, &mut update)?;
             }
             RuntimeEvent::Terminal(event) => {
                 let force_quit = matches!(&event, Event::Key(key) if key.key == KeyCode::Char('c') && key.modifiers.ctrl);
@@ -1005,7 +1035,7 @@ impl Program for Application {
                         process.throttle_limit = Some(crate::process::ThrottleLimit {
                             download_limit: throttle.download_limit,
                             upload_limit: throttle.upload_limit,
-                            traffic_type: crate::process::TrafficType::All,
+                            traffic_type: throttle.traffic_type,
                         });
                     }
                     self.app.history.update_at(
@@ -1059,9 +1089,19 @@ impl Program for Application {
                         request.answer(throttle_answer(&result));
                     }
                     self.throttles = result.throttles;
+                    self.pending_throttles = result.pending;
                     self.backend = Some(result.backend);
                     if let Some(status) = result.status {
                         self.notify(status);
+                    }
+                    for note in result.notes {
+                        use ui::explorer::toasts::Severity;
+                        let toasts = &mut self.app.explorer.toasts;
+                        match note {
+                            services::Note::Success(text) => toasts.push(Severity::Success, text),
+                            services::Note::Warning(text) => toasts.push(Severity::Warning, text),
+                            services::Note::Info(text) => self.app.explorer.flash(text),
+                        }
                     }
                     if generation == self.dialog_generation
                         && dialog_pid == self.app.throttle_dialog.target_pid
@@ -1085,6 +1125,7 @@ impl Program for Application {
             RuntimeEvent::Message(Message::Procs(snapshot)) => {
                 self.app.explorer.apply_snapshot(snapshot);
                 self.drain_explorer(&mut update)?;
+                self.maybe_reconcile(&mut update)?;
             }
             RuntimeEvent::Message(Message::DeepDetailFailed(key)) => {
                 if self.detail_in_flight == Some(key) {
@@ -1157,6 +1198,7 @@ pub(super) struct Startup {
     pub monitor_commands: tokio::sync::mpsc::UnboundedSender<MonitorCommand>,
     pub monitor_thread: std::thread::JoinHandle<()>,
     pub save: bool,
+    pub restore: bool,
     pub socket_mapper: Option<String>,
     pub collector: crate::procs::collector::CollectorHandle,
     pub procs: tokio::sync::mpsc::Receiver<crate::procs::ProcSnapshot>,
@@ -1222,6 +1264,7 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         monitor_commands,
         monitor_thread,
         save,
+        restore,
         socket_mapper,
         collector,
         procs,
@@ -1259,6 +1302,7 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         config.clone(),
         monitor_commands.clone(),
         save,
+        restore,
         socket_mapper,
     );
     let mut app = app;
@@ -1283,6 +1327,8 @@ pub(super) async fn run(startup: Startup) -> Result<()> {
         committed_regions: Vec::new(),
         router: bmux_tui::interaction::InteractionRouter::new(),
         throttles: Default::default(),
+        pending_throttles: 0,
+        last_reconcile: None,
         receipts: OrderedReceipts::default(),
         dialog_generation: 0,
         in_flight_effects: 0,
@@ -1506,6 +1552,8 @@ mod tests {
             committed_regions: vec![],
             router: Default::default(),
             throttles: Default::default(),
+            pending_throttles: 0,
+            last_reconcile: None,
             receipts: Default::default(),
             dialog_generation: 0,
             in_flight_effects: 0,
@@ -2109,6 +2157,8 @@ mod tests {
                     close_throttle: true,
                     backend: backend(),
                     throttles: Default::default(),
+                    notes: vec![],
+                    pending: 0,
                 }),
                 0,
                 Some(10),
@@ -2157,6 +2207,8 @@ mod tests {
                     close_throttle: true,
                     backend: backend(),
                     throttles: Default::default(),
+                    notes: vec![],
+                    pending: 0,
                 }),
                 0,
                 Some(10),
@@ -2200,6 +2252,8 @@ mod tests {
                     close_throttle: true,
                     backend: backend(),
                     throttles: Default::default(),
+                    notes: vec![],
+                    pending: 0,
                 }),
                 0,
                 Some(10),

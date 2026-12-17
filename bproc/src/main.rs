@@ -806,7 +806,7 @@ async fn main() -> Result<()> {
     }
 
     // Create managers with selected backends
-    let mut throttle_manager = ThrottleManager::new(upload_backend, download_backend);
+    let throttle_manager = ThrottleManager::new(upload_backend, download_backend);
 
     // Create monitoring channels for async communication
     let (monitor_cmd_tx, monitor_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<MonitorCommand>();
@@ -815,69 +815,10 @@ async fn main() -> Result<()> {
     // Create monitor and move it to background thread
     let monitor = NetworkMonitor::with_socket_mapper(socket_mapper_preference)?;
 
-    // Restore throttles before spawning monitor thread
-    if !args.no_restore {
-        log::info!("Restoring saved throttles...");
-        // Threads are not processes: never let a TID receive its own limit.
-        let system = sysinfo::System::new_with_specifics(
-            sysinfo::RefreshKind::nothing().with_processes(
-                sysinfo::ProcessRefreshKind::nothing()
-                    .with_exe(sysinfo::UpdateKind::Always)
-                    .with_cmd(sysinfo::UpdateKind::Always)
-                    .without_tasks(),
-            ),
-        );
-        let running: Vec<restore::Running> = system
-            .processes()
-            .iter()
-            .filter(|(_, p)| p.thread_kind().is_none())
-            .map(|(pid, p)| restore::Running {
-                pid: pid.as_u32() as i32,
-                name: p.name().to_string_lossy().into_owned(),
-                exe: p.exe().map(|e| e.display().to_string()),
-                cmdline: {
-                    let cmd: Vec<String> = p
-                        .cmd()
-                        .iter()
-                        .map(|a| a.to_string_lossy().into_owned())
-                        .collect();
-                    (!cmd.is_empty()).then(|| cmd.join(" "))
-                },
-                start_time: p.start_time(),
-            })
-            .collect();
-        let plan = restore::plan(config.get_throttles(), &running);
-        for skipped in &plan.skipped {
-            log::warn!("{skipped}");
-        }
-        for (pid, saved_throttle) in plan.targets {
-            let limit = ThrottleLimit {
-                upload_limit: saved_throttle.upload_limit,
-                download_limit: saved_throttle.download_limit,
-                traffic_type: crate::process::TrafficType::All, // Default for restored throttles
-            };
-            if let Err(e) =
-                throttle_manager.throttle_process(pid, saved_throttle.process_name.clone(), &limit)
-            {
-                log::warn!("Failed to restore throttle for PID {}: {}", pid, e);
-            } else {
-                log::info!(
-                    "Restored throttle for {} (PID {})",
-                    saved_throttle.process_name,
-                    pid
-                );
-            }
-        }
-        if !plan.skipped.is_empty() {
-            app.explorer.toasts.push(
-                ui::explorer::toasts::Severity::Warning,
-                format!(
-                    "{} saved throttle(s) not restored (process not uniquely found)",
-                    plan.skipped.len()
-                ),
-            );
-        }
-    } else {
+    // Saved throttles are restored by the throttle service once the TUI is
+    // up (and re-applied whenever a matching process starts), so failures
+    // reach the user as toasts instead of only the log.
+    if args.no_restore {
         log::info!("Skipping throttle restoration (--no-restore flag)");
     }
 
@@ -904,6 +845,7 @@ async fn main() -> Result<()> {
         monitor_commands: monitor_cmd_tx,
         monitor_thread,
         save: !args.no_save,
+        restore: !args.no_restore,
         socket_mapper: socket_mapper_preference_str,
     };
     tokio::task::block_in_place(|| {
@@ -927,6 +869,38 @@ mod restore {
         pub exe: Option<String>,
         pub cmdline: Option<String>,
         pub start_time: u64,
+    }
+
+    /// Every running process (threads excluded: a TID must never receive
+    /// its own limit).
+    pub fn running_processes() -> Vec<Running> {
+        let system = sysinfo::System::new_with_specifics(
+            sysinfo::RefreshKind::nothing().with_processes(
+                sysinfo::ProcessRefreshKind::nothing()
+                    .with_exe(sysinfo::UpdateKind::Always)
+                    .with_cmd(sysinfo::UpdateKind::Always)
+                    .without_tasks(),
+            ),
+        );
+        system
+            .processes()
+            .iter()
+            .filter(|(_, p)| p.thread_kind().is_none())
+            .map(|(pid, p)| Running {
+                pid: pid.as_u32() as i32,
+                name: p.name().to_string_lossy().into_owned(),
+                exe: p.exe().map(|e| e.display().to_string()),
+                cmdline: {
+                    let cmd: Vec<String> = p
+                        .cmd()
+                        .iter()
+                        .map(|a| a.to_string_lossy().into_owned())
+                        .collect();
+                    (!cmd.is_empty()).then(|| cmd.join(" "))
+                },
+                start_time: p.start_time(),
+            })
+            .collect()
     }
 
     #[derive(Debug, Default)]
@@ -1013,6 +987,7 @@ mod restore {
                 cmdline: None,
                 upload_limit: Some(1),
                 download_limit: None,
+                ..Default::default()
             }
         }
 
