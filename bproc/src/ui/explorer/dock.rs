@@ -9,11 +9,8 @@ use bmux_tui_components::panel_layout::{
 use serde::{Deserialize, Serialize};
 
 /// The panels of the Processes screen.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Pane {
-    #[default]
     Table,
     Inspector,
 }

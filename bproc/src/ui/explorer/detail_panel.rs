@@ -21,7 +21,7 @@ use bmux_tui::event::{MouseButton, MouseEvent, MouseEventKind};
 use bmux_tui::geometry::Rect;
 use bmux_tui::style::{Color, Modifier, Style};
 use bmux_tui::text_width::display_width;
-use bmux_tui_components::panel_layout::{PanelLayout, PanelSnapshot};
+use bmux_tui_components::panel_layout::{PanelLayout, PanelSnapshot, Size};
 use tabs::Body;
 use text::{BLine, Seg, paint_line, paint_lines};
 
@@ -122,7 +122,12 @@ impl DetailPanel {
     }
     /// Dock the panel at `dock`, `cells` rows or columns.
     pub fn set_dock(&mut self, dock: DockPosition, cells: u16) {
-        self.panels.restore(dock::snapshot(dock, cells));
+        if self.dock().0 == dock {
+            // Always in the layout, so the size is always settable.
+            let _ = self.panels.set_size(&Pane::Inspector, Size::cells(cells));
+        } else {
+            self.panels.restore(dock::snapshot(dock, cells));
+        }
     }
     /// Load a saved layout (`None`: the default).
     pub fn restore_layout(&mut self, saved: Option<&PanelSnapshot<Pane>>) {
