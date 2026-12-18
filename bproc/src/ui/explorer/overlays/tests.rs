@@ -93,7 +93,7 @@ fn screen(buffer: &Buffer) -> String {
 
 fn cells(buffer: &Buffer, r: Rect) -> String {
     (r.x..r.x + r.width)
-        .filter_map(|x| buffer.get(Point::new(x, r.y)).map(|c| c.symbol.clone()))
+        .filter_map(|x| buffer.get(Point::new(x, r.y)).map(|c| c.symbol))
         .collect()
 }
 
@@ -1287,8 +1287,8 @@ fn menu_items_expose_kinds() {
 /// `┤` on separators and `│` elsewhere.
 fn assert_closed_frame(buffer: &Buffer, r: Rect, items: &[MenuItem], scroll: usize) {
     let right = r.x + r.width - 1;
-    let at = |y| buffer.get(Point::new(right, y)).unwrap().symbol.clone();
-    let left = |y| buffer.get(Point::new(r.x, y)).unwrap().symbol.clone();
+    let at = |y| buffer.get(Point::new(right, y)).unwrap().symbol;
+    let left = |y| buffer.get(Point::new(r.x, y)).unwrap().symbol;
     assert_eq!(at(r.y), "╮", "top-right corner\n{}", screen(buffer));
     assert_eq!(at(r.y + r.height - 1), "╯", "bottom-right corner");
     for row in 0..r.height.saturating_sub(2) {

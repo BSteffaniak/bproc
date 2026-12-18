@@ -104,7 +104,7 @@ impl Rendered {
             .collect::<Vec<_>>()
             .join("\n")
     }
-    pub fn cell(&self, x: u16, y: u16) -> &bmux_tui::buffer::Cell {
+    pub fn cell(&self, x: u16, y: u16) -> bmux_tui::buffer::CellRef<'_> {
         self.buffer.get(Point::new(x, y)).expect("cell in buffer")
     }
 }

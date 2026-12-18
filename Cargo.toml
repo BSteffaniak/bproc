@@ -30,11 +30,15 @@ opt-level = 3
 # [patch.crates-io] (git master); patches don't propagate, so repeat bcode's
 # table. This also unifies with bproc's own git bmux dependencies.
 [patch.crates-io]
+bmux_arrange                       = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_attach_image_protocol         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_codec                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_color                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_config_composition            = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_fonts                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_html                          = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_html_models                   = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_html_view                     = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_image                         = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_ipc                           = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_keyboard                      = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
@@ -42,6 +46,7 @@ bmux_markdown                      = { git = "https://github.com/BSteffaniak/bmu
 bmux_mermaid_render                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_perf_telemetry                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_plugin                        = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
+bmux_plugin_ident                  = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_plugin_runtime                = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_plugin_schema                 = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 bmux_plugin_sdk                    = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
@@ -56,6 +61,8 @@ bmux_tui_components                = { git = "https://github.com/BSteffaniak/bmu
 bmux_tui_runtime                   = { git = "https://github.com/BSteffaniak/bmux", branch = "master" }
 hyperchad_actions                  = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
 hyperchad_color                    = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+hyperchad_docs_config              = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
+hyperchad_docs_config_derive       = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
 hyperchad_markdown                 = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
 hyperchad_transformer              = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }
 hyperchad_transformer_models       = { git = "https://github.com/MoosicBox/MoosicBox", branch = "master" }

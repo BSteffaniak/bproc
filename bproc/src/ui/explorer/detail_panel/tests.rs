@@ -175,7 +175,7 @@ fn render_laid_out(state: &mut ExplorerState, w: u16, h: u16) -> (Buffer, Rect) 
 fn row_text(buffer: &Buffer, y: u16) -> String {
     let area = buffer.area();
     (area.x..area.x + area.width)
-        .filter_map(|x| buffer.get(Point::new(x, y)).map(|c| c.symbol.clone()))
+        .filter_map(|x| buffer.get(Point::new(x, y)).map(|c| c.symbol))
         .collect()
 }
 
@@ -270,7 +270,7 @@ fn docked_panel_shows_title_crumbs_tabs_and_actions() {
     let kill = rect(&state, Hit::DetailAction(Action::Kill));
     assert_eq!(kill.y, 35);
     let painted: String = (kill.x..kill.x + kill.width)
-        .map(|x| buffer.get(Point::new(x, 35)).unwrap().symbol.clone())
+        .map(|x| buffer.get(Point::new(x, 35)).unwrap().symbol)
         .collect();
     assert_eq!(painted, " Kill ");
     let body = rect(&state, Hit::DetailBody);
@@ -426,7 +426,7 @@ fn overview_uses_two_columns_when_wide_and_stacks_when_narrow() {
     // PPID is a link to the parent.
     let link = rect(&state, Hit::ProcessLink { key: k(200) });
     let painted: String = (link.x..link.x + link.width)
-        .map(|x| buffer.get(Point::new(x, link.y)).unwrap().symbol.clone())
+        .map(|x| buffer.get(Point::new(x, link.y)).unwrap().symbol)
         .collect();
     assert!(painted == "200" || painted == "cargo", "{painted}");
 

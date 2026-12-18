@@ -218,8 +218,8 @@ fn rows(buffer: &Buffer, width: u16) -> Vec<String> {
     }
     buffer
         .cells()
-        .chunks(usize::from(width))
-        .map(|row| row.iter().map(|cell| cell.symbol.as_str()).collect())
+        .chunks_exact(usize::from(width))
+        .map(|row| row.iter().map(|cell| cell.symbol).collect())
         .collect()
 }
 

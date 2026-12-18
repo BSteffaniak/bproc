@@ -189,7 +189,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df3ca8d1551af9c10613a1d38022524dc2ea76206f87b36e9d273bbe8e3e8d05"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "serde",
@@ -294,6 +293,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "antlr4rust"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "003352ee03bab0eea34057cc541fa4362734220ca381343c7e9c35050c1fc942"
+dependencies = [
+ "bit-set 0.11.1",
+ "byteorder",
+ "lazy_static",
+ "murmur3",
+ "once_cell",
+ "parking_lot 0.12.5",
+ "typed-arena",
+ "uuid",
+]
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -369,9 +384,9 @@ checksum = "bfdc70193dadb9d7287fa4b633f15f90c876915b31f6af17da307fc59c9859a8"
 
 [[package]]
 name = "ast_node"
-version = "5.0.0"
+version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2eb025ef00a6da925cf40870b9c8d008526b6004ece399cb0974209720f0b194"
+checksum = "34b122e4595000b5d0ffa612edeb5e56a6d5a5df8f348d6a66b328ac25358ef1"
 dependencies = [
  "quote",
  "swc_macros_common",
@@ -486,7 +501,7 @@ dependencies = [
  "fastrand",
  "hex",
  "http 1.6.0",
- "sha1",
+ "sha1 0.10.7",
  "time",
  "tokio",
  "tracing",
@@ -1049,8 +1064,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_agent_permissions"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_policy",
  "bcode_agent_profile",
@@ -1061,8 +1076,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_agent_policy"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_policy_models",
  "bcode_agent_profile",
@@ -1075,8 +1090,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_agent_policy_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "hyperchad_docs_config",
  "hyperchad_docs_config_derive",
@@ -1086,8 +1101,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_agent_profile"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_models",
  "bcode_shell_command_analysis_models",
@@ -1099,15 +1114,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_agent_runtime"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_model_schema",
  "bcode_session_models",
  "bcode_tool",
  "bcode_xray",
- "bcode_xray_models",
  "futures 0.3.34",
  "serde",
  "serde_json",
@@ -1119,8 +1133,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_antigravity_harness_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_harness_models",
  "bcode_plugin_sdk",
@@ -1133,14 +1147,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcode_atlas_models"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_plugin_models",
+ "bcode_session_models",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bcode_auth_broker_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "axum",
+ "bcode_bpdl_build",
  "bcode_model",
  "bcode_plugin_sdk",
  "bcode_tool",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "jsonwebtoken",
  "rand 0.9.5",
  "reqwest",
@@ -1152,16 +1180,17 @@ dependencies = [
 
 [[package]]
 name = "bcode_auth_broker_provider_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_command",
  "bcode_confined_fs",
  "bcode_model",
  "bcode_model_provider_runtime",
  "bcode_plugin_sdk",
  "bcode_xray",
- "bcode_xray_models",
+ "bmux_ipc",
  "bmux_plugin_sdk",
  "clap",
  "reqwest",
@@ -1172,8 +1201,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_bedrock_provider_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "aws-config",
  "aws-credential-types",
@@ -1190,7 +1219,6 @@ dependencies = [
  "bcode_plugin_sdk",
  "bcode_session_models",
  "bcode_xray",
- "bcode_xray_models",
  "clap",
  "reqwest",
  "rustls 0.23.48",
@@ -1202,8 +1230,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_blims_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_command",
@@ -1227,9 +1255,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcode_bpdl_build"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bmux_plugin_schema",
+ "serde_json",
+]
+
+[[package]]
 name = "bcode_bundled_plugins"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_antigravity_harness_plugin",
  "bcode_auth_broker_plugin",
@@ -1251,13 +1288,16 @@ dependencies = [
  "bcode_github_review_publisher_plugin",
  "bcode_graphite_plugin",
  "bcode_harness_plugin",
+ "bcode_inbox_plugin",
  "bcode_jev_provider_plugin",
  "bcode_loop_plugin",
  "bcode_metrics_plugin",
  "bcode_model_plugin",
  "bcode_ocr_plugin",
+ "bcode_open_plugin",
  "bcode_openai_compatible_provider_plugin",
  "bcode_opencode_session_import_plugin",
+ "bcode_page_plugin",
  "bcode_pi_session_import_plugin",
  "bcode_plugin",
  "bcode_plugin_sdk",
@@ -1275,6 +1315,8 @@ dependencies = [
  "bcode_vim_edit_plugin",
  "bcode_vox_plugin",
  "bcode_web_search_plugin",
+ "bcode_workflow_js_plugin",
+ "bcode_workflow_lua_plugin",
  "bcode_workflow_plugin",
  "bcode_worktree_plugin",
  "bcode_xray_plugin",
@@ -1284,8 +1326,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_claude_code"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "serde_json",
@@ -1295,8 +1337,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_claude_code_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_claude_code",
  "bcode_harness_models",
@@ -1310,8 +1352,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_client"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_profile",
  "bcode_command",
@@ -1326,7 +1368,6 @@ dependencies = [
  "bcode_plugin_sdk",
  "bcode_provider_auth",
  "bcode_provider_auth_models",
- "bcode_ralph_models",
  "bcode_session_feed",
  "bcode_session_import",
  "bcode_session_models",
@@ -1335,12 +1376,10 @@ dependencies = [
  "bcode_skill_models",
  "bcode_tool",
  "bcode_usage_models",
- "bcode_workflow",
- "bcode_workflow_store",
- "bcode_workflow_view_models",
  "bcode_worktree_models",
  "bcode_xray",
  "bcode_xray_models",
+ "bmux_plugin_sdk",
  "hex",
  "libc",
  "notify",
@@ -1348,6 +1387,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "switchy_async",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -1355,8 +1395,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_code_review"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "async-trait",
  "bcode_code_review_models",
@@ -1364,9 +1404,12 @@ dependencies = [
  "bcode_config",
  "bcode_forge_models",
  "bcode_git",
+ "bcode_page",
+ "bcode_page_models",
  "bcode_path_display",
  "globset",
  "hex",
+ "pulldown-cmark",
  "regex",
  "serde",
  "serde_json",
@@ -1379,8 +1422,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_code_review_github"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_code_review_models",
  "bcode_code_review_provider",
@@ -1392,8 +1435,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_code_review_graphite"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_code_review_models",
  "bcode_code_review_provider",
@@ -1404,20 +1447,25 @@ dependencies = [
 
 [[package]]
 name = "bcode_code_review_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
+ "bcode_page_models",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_code_review_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_code_review",
  "bcode_code_review_models",
+ "bcode_code_review_provider",
  "bcode_code_review_ui",
  "bcode_command",
  "bcode_forge",
@@ -1431,18 +1479,19 @@ dependencies = [
 
 [[package]]
 name = "bcode_code_review_provider"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_code_review_models",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_code_review_ui"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_profile",
  "bcode_client",
@@ -1452,10 +1501,13 @@ dependencies = [
  "bcode_code_review_models",
  "bcode_config",
  "bcode_config_layers",
- "bcode_ipc",
  "bcode_keymap",
  "bcode_markdown_render",
  "bcode_model",
+ "bcode_page",
+ "bcode_page_engine",
+ "bcode_page_models",
+ "bcode_plugin_models",
  "bcode_session_models",
  "bcode_session_view",
  "bcode_session_view_models",
@@ -1464,6 +1516,10 @@ dependencies = [
  "bcode_tui_components",
  "bcode_tui_theme",
  "bmux_color",
+ "bmux_html",
+ "bmux_html_models",
+ "bmux_html_view",
+ "bmux_image",
  "bmux_keyboard",
  "bmux_text_edit",
  "bmux_tui",
@@ -1475,12 +1531,13 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
+ "tracing",
 ]
 
 [[package]]
 name = "bcode_codex_harness_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_harness_models",
  "bcode_plugin_sdk",
@@ -1494,22 +1551,25 @@ dependencies = [
 
 [[package]]
 name = "bcode_command"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_model",
  "bcode_session_models",
- "bmux_plugin_schema",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "clap",
  "serde",
  "serde_json",
+ "switchy_uuid",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "bcode_compressed_session_search_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_confined_fs",
  "bcode_plugin_sdk",
@@ -1525,13 +1585,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_config"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_policy_models",
  "bcode_config_layers",
  "bcode_confined_fs",
  "bcode_model",
+ "bcode_page_models",
  "bcode_plugin_models",
  "bcode_plugin_sdk",
  "bcode_presentation_policy_models",
@@ -1555,8 +1616,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_config_layers"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bmux_config_composition",
  "serde",
@@ -1567,8 +1628,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_confined_fs"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "libc",
  "tempfile",
@@ -1577,8 +1638,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_daemon_lifecycle"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_ipc",
@@ -1599,8 +1660,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_database_observability"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "async-trait",
  "bcode_metrics",
@@ -1610,8 +1671,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_default_agents_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_permissions",
  "bcode_agent_policy",
@@ -1630,8 +1691,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_document_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model_provider_runtime",
  "bcode_plugin_sdk",
@@ -1648,8 +1709,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_eval"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_config",
@@ -1661,10 +1722,10 @@ dependencies = [
  "bcode_prompt_cache",
  "bcode_session_models",
  "bcode_tool",
- "bcode_workflow",
- "bcode_workflow_view_models",
+ "bcode_workflow_plugin_models",
  "bcode_xray",
  "bcode_xray_models",
+ "bmux_plugin_sdk",
  "hex",
  "regex",
  "serde",
@@ -1677,8 +1738,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_eval_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "serde_json",
@@ -1686,15 +1747,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_eval_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_command",
  "bcode_eval",
  "bcode_eval_models",
  "bcode_plugin_sdk",
- "bcode_workflow",
  "bmux_keyboard",
  "bmux_text_edit",
  "bmux_tui",
@@ -1709,8 +1769,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_fake_provider_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "base64 0.22.1",
  "bcode_confined_fs",
@@ -1722,7 +1782,6 @@ dependencies = [
  "bcode_session_models",
  "bcode_tool",
  "bcode_xray",
- "bcode_xray_models",
  "hex",
  "image",
  "jsonschema",
@@ -1735,8 +1794,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_feedback"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_feedback_models",
  "futures 0.3.34",
@@ -1750,13 +1809,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_feedback_cli"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_feedback_client",
  "bcode_feedback_models",
  "bcode_session_models",
+ "bcode_tui_components",
  "clap",
  "serde",
  "serde_json",
@@ -1765,10 +1825,11 @@ dependencies = [
 
 [[package]]
 name = "bcode_feedback_client"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
+ "bcode_command",
  "bcode_config",
  "bcode_feedback_models",
  "bcode_session_models",
@@ -1782,8 +1843,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_feedback_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1791,8 +1852,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_feedback_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_config",
@@ -1812,32 +1873,31 @@ dependencies = [
 
 [[package]]
 name = "bcode_file_references_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_filesystem_models",
  "bcode_plugin_sdk",
  "bcode_tool",
- "bmux_ipc",
- "bmux_plugin_schema",
- "bmux_plugin_sdk",
- "futures 0.3.34",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_filesystem_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "serde",
 ]
 
 [[package]]
 name = "bcode_filesystem_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_confined_fs",
  "bcode_filesystem_models",
@@ -1847,13 +1907,9 @@ dependencies = [
  "bcode_syntax_render",
  "bcode_tool",
  "bcode_tui_components",
- "bmux_ipc",
- "bmux_plugin_schema",
- "bmux_plugin_sdk",
  "bmux_tui",
  "bmux_tui_components",
  "devicons",
- "futures 0.3.34",
  "gix-config",
  "hex",
  "ignore",
@@ -1868,28 +1924,27 @@ dependencies = [
 
 [[package]]
 name = "bcode_forge"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_forge_models",
  "reqwest",
- "serde",
  "serde_json",
  "tokio",
 ]
 
 [[package]]
 name = "bcode_forge_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bcode_git"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_git_models",
  "bmux_pty",
@@ -1897,24 +1952,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcode_git_live"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_git",
+ "ignore",
+ "notify",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "bcode_git_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bcode_git_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_forge_models",
+ "bcode_git",
+ "bcode_git_live",
  "bcode_plugin_sdk",
  "bcode_tool",
  "bcode_tui_components",
+ "bcode_workflow_models",
  "bmux_tui",
+ "globset",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1922,8 +1993,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_github_review_publisher_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_code_review_github",
  "bcode_code_review_models",
@@ -1936,8 +2007,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_graphite_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_code_review_graphite",
  "bcode_code_review_models",
@@ -1947,10 +2018,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_harness_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_provider_auth_models",
+ "bmux_ipc",
+ "bmux_plugin_ident",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -1958,17 +2033,15 @@ dependencies = [
 
 [[package]]
 name = "bcode_harness_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
- "bcode_agent_profile",
  "bcode_command",
  "bcode_confined_fs",
  "bcode_harness_models",
  "bcode_plugin_sdk",
  "bcode_session_models",
  "bcode_tool",
- "bcode_workflow",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -1976,9 +2049,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcode_inbox_plugin"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "async-trait",
+ "bcode_client",
+ "bcode_command",
+ "bcode_config",
+ "bcode_inbox_plugin_models",
+ "bcode_ipc",
+ "bcode_plugin_sdk",
+ "bcode_session_models",
+ "bcode_workflow_plugin_models",
+ "bmux_keyboard",
+ "bmux_tui",
+ "bmux_tui_components",
+ "clap",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "bcode_inbox_plugin_models"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_bpdl_build",
+ "bcode_session_models",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
+ "serde",
+ "serde_json",
+ "switchy_uuid",
+]
+
+[[package]]
 name = "bcode_ipc"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_profile",
  "bcode_command",
@@ -1990,7 +2100,6 @@ dependencies = [
  "bcode_plugin_models",
  "bcode_plugin_sdk",
  "bcode_provider_auth_models",
- "bcode_ralph_models",
  "bcode_session_import",
  "bcode_session_models",
  "bcode_session_search",
@@ -1998,33 +2107,28 @@ dependencies = [
  "bcode_skill_models",
  "bcode_tool",
  "bcode_usage_models",
- "bcode_workflow",
- "bcode_workflow_store",
- "bcode_workflow_view_models",
  "bcode_worktree_models",
- "bcode_xray_models",
  "bmux_codec",
  "bmux_ipc",
  "hex",
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "switchy_async",
  "thiserror 2.0.21",
- "tokio",
  "windows-sys 0.61.2",
  "zeroize",
 ]
 
 [[package]]
 name = "bcode_jev_provider_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_plugin_sdk",
  "bcode_provider_auth_models",
  "bcode_xray",
- "bcode_xray_models",
  "reqwest",
  "serde",
  "serde_json",
@@ -2033,8 +2137,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_keymap"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_keymap_models",
  "bmux_keyboard",
@@ -2042,57 +2146,43 @@ dependencies = [
 
 [[package]]
 name = "bcode_keymap_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bcode_loop_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_command",
- "bcode_config",
- "bcode_ipc",
  "bcode_model",
- "bcode_plugin",
  "bcode_plugin_sdk",
  "bcode_session_models",
- "bcode_session_view",
- "bcode_session_view_models",
  "bcode_tool",
- "bcode_workflow",
- "bcode_workflow_store",
- "bcode_workflow_view_models",
- "bmux_keyboard",
- "bmux_text_edit",
- "bmux_tui",
- "bmux_tui_components",
+ "bcode_workflow_models",
+ "bcode_workflow_plugin_models",
  "clap",
- "pulldown-cmark",
- "schemars",
  "serde",
  "serde_json",
  "tokio",
- "toml 1.2.3+spec-1.1.0",
- "uuid",
 ]
 
 [[package]]
 name = "bcode_markdown_render"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bmux_markdown",
 ]
 
 [[package]]
 name = "bcode_metrics"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "libc",
  "serde",
@@ -2102,8 +2192,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_metrics_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_command",
@@ -2113,27 +2203,28 @@ dependencies = [
  "bmux_tui",
  "bmux_tui_components",
  "clap",
- "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_model"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
+ "bcode_session_import",
  "bcode_session_models",
- "hyperchad_docs_config",
- "hyperchad_docs_config_derive",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
- "toml 1.2.3+spec-1.1.0",
+ "switchy_uuid",
 ]
 
 [[package]]
 name = "bcode_model_catalog"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_confined_fs",
  "bcode_model",
@@ -2144,14 +2235,15 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
 name = "bcode_model_catalog_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "serde_json",
@@ -2159,27 +2251,22 @@ dependencies = [
 
 [[package]]
 name = "bcode_model_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_command",
  "bcode_config",
- "bcode_plugin",
  "bcode_plugin_sdk",
- "bcode_provider_auth_models",
- "bcode_tool",
- "bcode_workflow",
  "bmux_keyboard",
  "bmux_tui",
  "bmux_tui_components",
- "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_model_provider_runtime"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_model_schema",
@@ -2187,6 +2274,7 @@ dependencies = [
  "bcode_session_models",
  "bcode_xray",
  "bcode_xray_models",
+ "bmux_plugin_sdk",
  "httpdate",
  "serde",
  "serde_json",
@@ -2195,8 +2283,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_model_schema"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "serde_json",
@@ -2204,8 +2292,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_ocr_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model_provider_runtime",
  "bcode_plugin_sdk",
@@ -2221,9 +2309,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "bcode_open_plugin"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_config",
+ "bcode_page",
+ "bcode_plugin_sdk",
+ "bmux_html",
+ "bmux_html_view",
+ "bmux_image",
+ "bmux_keyboard",
+ "bmux_terminal",
+ "bmux_tui",
+ "bmux_tui_runtime",
+ "clap",
+ "open",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "bcode_openai_compatible_provider_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "base64 0.22.1",
  "bcode_config",
@@ -2240,7 +2349,6 @@ dependencies = [
  "bcode_session_models",
  "bcode_tool",
  "bcode_xray",
- "bcode_xray_models",
  "flate2",
  "rand 0.9.5",
  "reqwest",
@@ -2253,8 +2361,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_openai_responses"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_model_schema",
@@ -2265,40 +2373,104 @@ dependencies = [
 
 [[package]]
 name = "bcode_opencode_session_import_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_plugin_sdk",
  "bcode_session_import",
  "futures 0.3.34",
- "serde",
  "serde_json",
  "switchy_database",
  "switchy_database_connection",
 ]
 
 [[package]]
+name = "bcode_page"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "base64 0.22.1",
+ "bcode_page_models",
+ "hex",
+ "html5ever",
+ "pulldown-cmark",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "bcode_page_engine"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_config",
+ "bcode_page",
+ "bcode_page_models",
+ "bcode_session_models",
+ "bmux_html",
+ "bmux_html_models",
+ "bmux_keyboard",
+ "hex",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "bcode_page_models"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "bcode_page_plugin"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "base64 0.22.1",
+ "bcode_page",
+ "bcode_page_models",
+ "bcode_plugin_sdk",
+ "bcode_tool",
+ "bcode_tui_components",
+ "bmux_tui",
+ "hex",
+ "open",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "bcode_path_display"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 
 [[package]]
 name = "bcode_pi_session_import_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_plugin_sdk",
  "bcode_session_import",
- "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_command",
  "bcode_harness_models",
@@ -2308,12 +2480,11 @@ dependencies = [
  "bcode_presentation_policy_models",
  "bcode_provider_auth_models",
  "bcode_tool",
- "bcode_workflow",
  "bcode_xray",
  "bmux_plugin",
  "bmux_plugin_runtime",
+ "bmux_plugin_schema",
  "bmux_plugin_sdk",
- "hex",
  "semver",
  "serde",
  "serde_json",
@@ -2327,8 +2498,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_plugin_config"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_ipc",
@@ -2345,11 +2516,12 @@ dependencies = [
 
 [[package]]
 name = "bcode_plugin_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_harness_models",
  "bcode_keymap_models",
+ "bcode_page_models",
  "bcode_presentation_policy_models",
  "bcode_tool_models",
  "serde",
@@ -2358,10 +2530,11 @@ dependencies = [
 
 [[package]]
 name = "bcode_plugin_sdk"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_profile",
+ "bcode_bpdl_build",
  "bcode_command",
  "bcode_harness_models",
  "bcode_keymap",
@@ -2369,23 +2542,24 @@ dependencies = [
  "bcode_path_display",
  "bcode_plugin_models",
  "bcode_provider_auth_models",
+ "bcode_session_import",
  "bcode_session_models",
  "bcode_session_view_models",
  "bcode_tool",
  "bcode_usage_models",
- "bcode_workflow",
- "bcode_workflow_view_models",
+ "bmux_ipc",
  "bmux_keyboard",
  "bmux_plugin",
  "bmux_plugin_runtime",
+ "bmux_plugin_schema",
  "bmux_plugin_sdk",
  "bmux_text_edit",
  "bmux_tui",
  "bmux_tui_components",
  "clap",
- "schemars",
  "serde",
  "serde_json",
+ "switchy",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
  "uuid",
@@ -2394,16 +2568,16 @@ dependencies = [
 
 [[package]]
 name = "bcode_presentation_policy_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bcode_project_instructions"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "sha2 0.11.3",
@@ -2412,21 +2586,22 @@ dependencies = [
 
 [[package]]
 name = "bcode_prompt_cache"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_model_provider_runtime",
  "bcode_prompt_cache_models",
  "bcode_session_models",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_prompt_cache_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_session_models",
@@ -2435,20 +2610,22 @@ dependencies = [
 
 [[package]]
 name = "bcode_prompt_profile"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_model",
- "bcode_session_models",
  "bcode_tool",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "serde",
- "serde_json",
+ "switchy_uuid",
 ]
 
 [[package]]
 name = "bcode_prompt_profile_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_plugin_sdk",
@@ -2460,8 +2637,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_provider_auth"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "base64 0.22.1",
  "bcode_config",
@@ -2476,7 +2653,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sshenv_vault",
- "switchy_fs",
+ "switchy_fs 0.6.0",
  "tempfile",
  "thiserror 2.0.21",
  "zeroize",
@@ -2484,9 +2661,13 @@ dependencies = [
 
 [[package]]
 name = "bcode_provider_auth_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
+ "bmux_ipc",
+ "bmux_plugin_ident",
+ "bmux_plugin_sdk",
  "serde",
  "thiserror 2.0.21",
  "zeroize",
@@ -2494,8 +2675,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_question_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_plugin_models",
  "bcode_plugin_sdk",
@@ -2510,34 +2691,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "bcode_ralph"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
-dependencies = [
- "bcode_config",
- "bcode_plugin_sdk",
- "bcode_session_models",
- "serde",
- "serde_json",
- "switchy",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "bcode_ralph_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
-dependencies = [
- "bcode_session_models",
- "serde",
-]
-
-[[package]]
 name = "bcode_read_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_markdown_render",
@@ -2552,8 +2708,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_recap"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "base64 0.22.1",
  "bcode_confined_fs",
@@ -2570,8 +2726,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_recap_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "base64 0.22.1",
  "bcode_command",
@@ -2582,14 +2738,13 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
  "tokio",
 ]
 
 [[package]]
 name = "bcode_sdk_session_import_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_plugin_sdk",
@@ -2600,8 +2755,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_server"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2618,6 +2773,7 @@ dependencies = [
  "bcode_model_catalog",
  "bcode_model_catalog_models",
  "bcode_model_provider_runtime",
+ "bcode_page_models",
  "bcode_plugin",
  "bcode_plugin_config",
  "bcode_plugin_models",
@@ -2627,8 +2783,6 @@ dependencies = [
  "bcode_prompt_profile",
  "bcode_provider_auth",
  "bcode_provider_auth_models",
- "bcode_ralph",
- "bcode_ralph_models",
  "bcode_session",
  "bcode_session_feed",
  "bcode_session_import",
@@ -2646,15 +2800,11 @@ dependencies = [
  "bcode_tool",
  "bcode_usage",
  "bcode_usage_models",
- "bcode_workflow",
- "bcode_workflow_discovery",
- "bcode_workflow_store",
- "bcode_workflow_view",
- "bcode_workflow_view_models",
  "bcode_worktree",
  "bcode_worktree_models",
  "bcode_xray",
  "bcode_xray_models",
+ "bmux_plugin_sdk",
  "chrono",
  "futures 0.3.34",
  "hex",
@@ -2665,8 +2815,6 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sshenv_vault",
- "switchy_database",
- "switchy_database_connection",
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
@@ -2679,8 +2827,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2688,6 +2836,7 @@ dependencies = [
  "bcode_database_observability",
  "bcode_harness_models",
  "bcode_metrics",
+ "bcode_page_models",
  "bcode_plugin_sdk",
  "bcode_session_migration_target",
  "bcode_session_models",
@@ -2709,8 +2858,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_bridge"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_bridge_models",
  "serde_json",
@@ -2720,8 +2869,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_bridge_embedded"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_bundled_plugins",
  "bcode_client",
@@ -2736,8 +2885,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_bridge_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_feedback_models",
  "serde",
@@ -2746,8 +2895,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_bridge_runtime"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_bridge",
  "serde",
@@ -2758,8 +2907,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_bridge_server"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_profile",
  "bcode_client",
@@ -2777,8 +2926,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_derivation_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_command",
  "bcode_model",
@@ -2793,8 +2942,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_feed"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_models",
  "hex",
@@ -2807,17 +2956,20 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_import"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_session_models",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "serde",
 ]
 
 [[package]]
 name = "bcode_session_migration"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "async-trait",
  "bcode_session_migration_target",
@@ -2832,8 +2984,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_migration_target"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "async-trait",
  "bcode_session_models",
@@ -2843,8 +2995,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_milestones_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_command",
  "bcode_config",
@@ -2857,23 +3009,30 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_harness_models",
  "bcode_model_catalog_models",
+ "bcode_page_models",
+ "bcode_plugin_models",
  "bcode_skill_models",
  "bcode_tool_models",
+ "bmux_ipc",
+ "bmux_plugin_ident",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
+ "switchy_uuid",
  "thiserror 2.0.21",
  "uuid",
 ]
 
 [[package]]
 name = "bcode_session_search"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_harness_models",
  "bcode_session_models",
@@ -2885,12 +3044,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_view"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_harness_models",
  "bcode_ipc",
+ "bcode_page",
+ "bcode_page_models",
  "bcode_path_display",
  "bcode_session_models",
  "bcode_session_view_models",
@@ -2904,9 +3065,10 @@ dependencies = [
 
 [[package]]
 name = "bcode_session_view_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_page_models",
  "bcode_session_models",
  "partial-json-fixer",
  "serde",
@@ -2915,8 +3077,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_settings"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_skill_models",
@@ -2929,8 +3091,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_shell_command_analysis"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_shell_command_analysis_models",
  "brush-parser",
@@ -2938,16 +3100,16 @@ dependencies = [
 
 [[package]]
 name = "bcode_shell_command_analysis_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bcode_shell_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_agent_profile",
  "bcode_config",
@@ -2956,9 +3118,8 @@ dependencies = [
  "bcode_shell_command_analysis",
  "bcode_shell_command_analysis_models",
  "bcode_tool",
- "bcode_tool_runtime",
  "bcode_tui_components",
- "bcode_workflow",
+ "bcode_workflow_models",
  "bmux_keyboard",
  "bmux_pty",
  "bmux_terminal_grid",
@@ -2980,12 +3141,13 @@ dependencies = [
  "tree-sitter-javascript",
  "tree-sitter-python",
  "url",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "bcode_skill"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_skill_models",
@@ -2997,8 +3159,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_skill_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_tool",
  "serde",
@@ -3007,8 +3169,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_skills_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_command",
@@ -3030,16 +3192,16 @@ dependencies = [
 
 [[package]]
 name = "bcode_syntax_render"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bmux_syntax_render",
 ]
 
 [[package]]
 name = "bcode_tantivy_session_search_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_plugin_sdk",
  "bcode_session_models",
@@ -3053,49 +3215,40 @@ dependencies = [
 
 [[package]]
 name = "bcode_tool"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_tool_models",
+ "bmux_ipc",
+ "bmux_plugin_ident",
+ "bmux_plugin_sdk",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_tool_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "bcode_tool_runtime"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
-dependencies = [
- "bcode_xray",
- "bcode_xray_models",
- "dunce",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "bcode_tui_components"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_markdown_render",
  "bcode_plugin_models",
  "bcode_session_models",
  "bcode_session_view_models",
  "bcode_syntax_render",
+ "bmux_keyboard",
  "bmux_terminal_grid",
+ "bmux_text_edit",
  "bmux_tui",
  "bmux_tui_components",
  "serde_json",
@@ -3104,8 +3257,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_tui_theme"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_markdown_render",
  "bcode_presentation_policy_models",
@@ -3121,16 +3274,16 @@ dependencies = [
 
 [[package]]
 name = "bcode_tui_theme_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bcode_usage"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_models",
  "bcode_usage_models",
@@ -3140,8 +3293,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_usage_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_models",
  "serde",
@@ -3149,8 +3302,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_usage_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_client",
  "bcode_command",
@@ -3167,8 +3320,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_vim_edit"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_plugin_sdk",
  "bcode_tui_components",
@@ -3181,8 +3334,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_vim_edit_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_plugin_sdk",
  "bcode_tool",
@@ -3195,8 +3348,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_vox"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "audioadapter-buffers",
  "clap",
@@ -3218,20 +3371,22 @@ dependencies = [
 
 [[package]]
 name = "bcode_vox_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_bpdl_build",
  "bcode_command",
  "bcode_plugin_sdk",
  "bcode_vox",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
  "serde",
- "serde_json",
 ]
 
 [[package]]
 name = "bcode_web_search_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_model",
  "bcode_model_provider_runtime",
@@ -3249,117 +3404,186 @@ dependencies = [
 
 [[package]]
 name = "bcode_workflow"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
- "bcode_model",
- "bcode_session_models",
- "bcode_workflow_view_models",
+ "async-trait",
+ "axum",
+ "bcode_workflow_models",
+ "cel",
+ "chrono",
+ "chrono-tz",
+ "croner",
  "futures 0.3.34",
  "hex",
  "jsonschema",
- "schemars",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2 0.11.3",
- "switchy",
+ "switchy_database",
+ "switchy_database_connection",
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "uuid",
  "yaml_serde",
 ]
 
 [[package]]
-name = "bcode_workflow_discovery"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+name = "bcode_workflow_js_plugin"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
- "bcode_config",
+ "bcode_plugin_sdk",
  "bcode_workflow",
- "futures 0.3.34",
+ "bcode_workflow_models",
+ "rquickjs",
  "serde",
  "serde_json",
- "switchy_database",
- "switchy_database_connection",
- "tempfile",
- "thiserror 2.0.21",
- "toml 1.2.3+spec-1.1.0",
- "yaml_serde",
+ "swc_common",
+ "swc_ts_fast_strip",
+]
+
+[[package]]
+name = "bcode_workflow_lua_plugin"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_plugin_sdk",
+ "bcode_workflow",
+ "bcode_workflow_models",
+ "mlua",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bcode_workflow_models"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_bpdl_build",
+ "bmux_ipc",
+ "bmux_plugin_sdk",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "bcode_workflow_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "async-trait",
+ "bcode_agent_profile",
  "bcode_client",
  "bcode_command",
+ "bcode_config",
+ "bcode_daemon_lifecycle",
+ "bcode_inbox_plugin_models",
  "bcode_ipc",
- "bcode_model_schema",
  "bcode_plugin_sdk",
  "bcode_session_models",
- "bcode_session_view_models",
  "bcode_tool",
+ "bcode_tui_components",
  "bcode_workflow",
- "bcode_workflow_store",
- "bcode_workflow_view",
- "bcode_workflow_view_models",
+ "bcode_workflow_js_plugin",
+ "bcode_workflow_lua_plugin",
+ "bcode_workflow_plugin_models",
+ "bcode_workflow_ui",
+ "bcode_workflow_ui_cli",
+ "bcode_workflow_ui_client",
+ "bcode_workflow_ui_models",
+ "bmux_tui",
+ "clap",
+ "futures 0.3.34",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "bcode_workflow_plugin_models"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_inbox_plugin_models",
+ "bcode_session_models",
+ "bcode_workflow_models",
+ "bcode_workflow_ui_models",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bcode_workflow_ui"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_keymap",
+ "bcode_workflow_models",
+ "bcode_workflow_ui_models",
+ "bmux_arrange",
+ "bmux_color",
  "bmux_keyboard",
  "bmux_text_edit",
  "bmux_tui",
  "bmux_tui_components",
+ "bmux_tui_runtime",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "bcode_workflow_ui_cli"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_workflow_ui",
  "clap",
- "jsonschema",
  "serde",
  "serde_json",
- "tokio",
 ]
 
 [[package]]
-name = "bcode_workflow_store"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+name = "bcode_workflow_ui_client"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
- "bcode_config",
- "bcode_metrics",
- "bcode_workflow",
- "futures 0.3.34",
- "hex",
- "jsonschema",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "switchy_database",
- "switchy_database_connection",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "bcode_workflow_view"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
-dependencies = [
- "bcode_workflow",
- "bcode_workflow_view_models",
- "serde_json",
-]
-
-[[package]]
-name = "bcode_workflow_view_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
-dependencies = [
+ "async-trait",
+ "bcode_client",
+ "bcode_config_layers",
  "bcode_session_models",
+ "bcode_tui_theme",
+ "bcode_workflow_plugin_models",
+ "bcode_workflow_ui",
+ "bcode_workflow_ui_cli",
+ "bmux_tui",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "bcode_workflow_ui_models"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
+dependencies = [
+ "bcode_workflow_models",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_worktree"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_config",
  "bcode_plugin_sdk",
@@ -3372,8 +3596,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_worktree_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_session_models",
  "serde",
@@ -3381,12 +3605,14 @@ dependencies = [
 
 [[package]]
 name = "bcode_worktree_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
+ "bcode_atlas_models",
  "bcode_client",
  "bcode_command",
  "bcode_config",
+ "bcode_plugin_models",
  "bcode_plugin_sdk",
  "bcode_session_models",
  "bcode_tool",
@@ -3398,14 +3624,15 @@ dependencies = [
  "bmux_tui",
  "bmux_tui_components",
  "clap",
+ "notify",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "bcode_xray"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_confined_fs",
  "bcode_xray_models",
@@ -3420,8 +3647,8 @@ dependencies = [
 
 [[package]]
 name = "bcode_xray_models"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "serde",
  "serde_json",
@@ -3429,12 +3656,11 @@ dependencies = [
 
 [[package]]
 name = "bcode_xray_plugin"
-version = "0.0.1-alpha.0"
-source = "git+https://github.com/BSteffaniak/bcode?branch=master#1afc9f06770d6dbe18166bba6654c261bbe9c168"
+version = "0.0.1-alpha.1"
+source = "git+https://github.com/BSteffaniak/bcode?branch=master#3ceb18f344417ffa0696bcc4f21967461ff93e6c"
 dependencies = [
  "bcode_command",
  "bcode_plugin_sdk",
- "bcode_session_models",
  "serde_json",
 ]
 
@@ -3457,9 +3683,9 @@ checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 
 [[package]]
 name = "better_scoped_tls"
-version = "1.0.1"
+version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7cd228125315b132eed175bf47619ac79b945b26e56b848ba203ae4ea8603609"
+checksum = "4a3be58af5656af939642a7953f8f890c7038604bb7c8b79ec787f2d531c9d66"
 dependencies = [
  "scoped-tls",
 ]
@@ -3506,7 +3732,7 @@ dependencies = [
  "rustc-hash 1.1.0",
  "shlex 1.3.0",
  "syn 2.0.119",
- "which",
+ "which 4.4.2",
 ]
 
 [[package]]
@@ -3533,7 +3759,16 @@ version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3"
 dependencies = [
- "bit-vec",
+ "bit-vec 0.8.0",
+]
+
+[[package]]
+name = "bit-set"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56d87354e4229f54a44f7bf2435906a4656dba36026ab6eaca629a2c436a691c"
+dependencies = [
+ "bit-vec 0.10.2",
 ]
 
 [[package]]
@@ -3541,6 +3776,16 @@ name = "bit-vec"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
+
+[[package]]
+name = "bit-vec"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72503af1e72be411d74ca45cd6b309878fcb35354e252fc2a3a8bda3a97082a0"
+dependencies = [
+ "borsh",
+ "serde",
+]
 
 [[package]]
 name = "bitflags"
@@ -3613,9 +3858,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmux_arrange"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+
+[[package]]
 name = "bmux_attach_image_protocol"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_codec",
  "serde",
@@ -3624,16 +3874,16 @@ dependencies = [
 
 [[package]]
 name = "bmux_cell_geometry"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_unicode_segmentation",
 ]
 
 [[package]]
 name = "bmux_codec"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "lz4_flex 0.14.2",
  "serde",
@@ -3642,8 +3892,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_color"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "libm",
  "serde",
@@ -3651,8 +3901,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_config_composition"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_toml",
  "libc",
@@ -3661,24 +3911,55 @@ dependencies = [
 
 [[package]]
 name = "bmux_deflate"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 
 [[package]]
 name = "bmux_fonts"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "ab_glyph",
  "fontdb",
 ]
 
 [[package]]
+name = "bmux_gif"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+
+[[package]]
+name = "bmux_html"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+dependencies = [
+ "bmux_cell_geometry",
+ "bmux_html_models",
+ "url",
+]
+
+[[package]]
+name = "bmux_html_models"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+
+[[package]]
+name = "bmux_html_view"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+dependencies = [
+ "bmux_cell_geometry",
+ "bmux_html_models",
+ "bmux_tui",
+]
+
+[[package]]
 name = "bmux_image"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_attach_image_protocol",
+ "bmux_deflate",
  "bmux_ipc",
  "bmux_raster",
  "bmux_tui",
@@ -3692,32 +3973,33 @@ dependencies = [
 
 [[package]]
 name = "bmux_ipc"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_attach_image_protocol",
  "bmux_codec",
+ "bmux_named_pipe",
+ "bmux_socket_path",
  "libc",
  "serde",
  "serde_json",
  "switchy_async",
  "switchy_error_derive",
  "switchy_uuid",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "bmux_keyboard"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bmux_markdown"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_mermaid_render",
  "bmux_syntax_render",
@@ -3734,8 +4016,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_mermaid_render"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_fonts",
  "cranelift-codegen",
@@ -3745,9 +4027,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmux_named_pipe"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "bmux_perf_telemetry"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "serde",
  "serde_json",
@@ -3755,8 +4045,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_plugin"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_cell_geometry",
  "bmux_codec",
@@ -3765,6 +4055,7 @@ dependencies = [
  "bmux_plugin_runtime",
  "bmux_plugin_sdk",
  "bmux_presentation_scene",
+ "bmux_presentation_state",
  "bmux_toml",
  "bmux_tui",
  "libc",
@@ -3773,7 +4064,7 @@ dependencies = [
  "switchy_async",
  "switchy_digest",
  "switchy_error_derive",
- "switchy_fs",
+ "switchy_fs 0.6.0",
  "switchy_log",
  "switchy_regex",
  "switchy_uuid",
@@ -3781,38 +4072,52 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmux_plugin_runtime"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+name = "bmux_plugin_ident"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "bmux_plugin_runtime"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+dependencies = [
+ "bmux_named_pipe",
+ "bmux_socket_path",
+ "log",
  "serde",
  "serde_json",
  "switchy_async",
  "switchy_error_derive",
  "switchy_log",
  "switchy_uuid",
+ "tracing-core",
 ]
 
 [[package]]
 name = "bmux_plugin_schema"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_codec",
  "bmux_toml",
  "serde",
+ "serde_json",
  "switchy_digest",
  "switchy_error_derive",
 ]
 
 [[package]]
 name = "bmux_plugin_sdk"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_codec",
  "bmux_ipc",
  "bmux_perf_telemetry",
+ "bmux_plugin_ident",
  "bmux_plugin_runtime",
  "bmux_plugin_schema",
  "bmux_toml",
@@ -3827,8 +4132,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_presentation_scene"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_cell_geometry",
  "serde",
@@ -3836,9 +4141,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmux_presentation_state"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+dependencies = [
+ "bmux_codec",
+ "serde",
+ "switchy_async",
+]
+
+[[package]]
 name = "bmux_pty"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "switchy_pty",
  "switchy_thread",
@@ -3847,18 +4162,28 @@ dependencies = [
 
 [[package]]
 name = "bmux_raster"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_deflate",
+ "bmux_gif",
  "libm",
  "png",
 ]
 
 [[package]]
+name = "bmux_socket_path"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
+dependencies = [
+ "libc",
+ "switchy_digest",
+]
+
+[[package]]
 name = "bmux_syntax_render"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_tui",
  "syntect",
@@ -3867,8 +4192,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_terminal"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_keyboard",
  "libc",
@@ -3878,8 +4203,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_terminal_grid"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_cell_geometry",
  "bmux_codec",
@@ -3892,8 +4217,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_terminal_protocol"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "serde",
  "switchy_time",
@@ -3901,8 +4226,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_text_edit"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_cell_geometry",
  "bmux_keyboard",
@@ -3914,16 +4239,16 @@ dependencies = [
 
 [[package]]
 name = "bmux_toml"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "bmux_tui"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_cell_geometry",
  "bmux_color",
@@ -3935,6 +4260,7 @@ dependencies = [
  "bmux_unicode_segmentation",
  "bmux_wipe",
  "libc",
+ "libm",
  "serde",
  "serde_json",
  "switchy_async",
@@ -3943,9 +4269,10 @@ dependencies = [
 
 [[package]]
 name = "bmux_tui_components"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
+ "bmux_arrange",
  "bmux_cell_geometry",
  "bmux_color",
  "bmux_keyboard",
@@ -3953,6 +4280,7 @@ dependencies = [
  "bmux_text_edit",
  "bmux_tui",
  "bmux_unicode_segmentation",
+ "libm",
  "serde",
  "serde_json",
  "web-time",
@@ -3960,8 +4288,8 @@ dependencies = [
 
 [[package]]
 name = "bmux_tui_runtime"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 dependencies = [
  "bmux_image",
  "bmux_keyboard",
@@ -3974,13 +4302,13 @@ dependencies = [
 
 [[package]]
 name = "bmux_unicode_segmentation"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 
 [[package]]
 name = "bmux_wipe"
-version = "0.0.1-alpha.4"
-source = "git+https://github.com/BSteffaniak/bmux?branch=master#a4e34ebebde4337362ae53028e85243ce5036fc5"
+version = "0.0.1-alpha.5"
+source = "git+https://github.com/BSteffaniak/bmux?branch=master#8b76af077989b93fcc47ae5a0ac54af8967565d6"
 
 [[package]]
 name = "bon"
@@ -4010,6 +4338,30 @@ name = "borrow-or-share"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
+
+[[package]]
+name = "borsh"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a1f4a482976d8fcdf7c3077aace5d52caadd1a736cd79dbceeb339a934c6706"
+dependencies = [
+ "borsh-derive",
+ "bytes 1.12.2",
+ "cfg_aliases",
+]
+
+[[package]]
+name = "borsh-derive"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1a69e8200f49ed7aa75b19107fae0a78aaf87356cb2383f959e4933a22f44c5"
+dependencies = [
+ "once_cell",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
 
 [[package]]
 name = "boxcar"
@@ -4279,6 +4631,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "cel"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d7008e7aec1c7ea461e0c670b9d2aaf8fc8049ab10de26647a2065c7c9c5446"
+dependencies = [
+ "antlr4rust",
+ "base64 0.22.1",
+ "lazy_static",
+ "nom 7.1.3",
+ "pastey",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "census"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4377,6 +4745,16 @@ dependencies = [
  "serde",
  "wasm-bindgen",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "chrono-tz"
+version = "0.10.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6139a8597ed92cf816dfb33f5dd6cf0bb93a6adc938f11039f371bc5bcd26c3"
+dependencies = [
+ "chrono",
+ "phf 0.12.1",
 ]
 
 [[package]]
@@ -4517,20 +4895,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.48.0",
-]
-
-[[package]]
-name = "compact_str"
-version = "0.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f86b9c4c00838774a6d902ef931eff7470720c51d90c2e32cfe15dc304737b3f"
-dependencies = [
- "castaway",
- "cfg-if",
- "itoa",
- "ryu",
- "static_assertions",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4835,6 +5200,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9481c1c90cbf2ac953f07c8d4a58aa3945c425b7185c9154d67a65e4230da511"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "croner"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ce2669da8c43cfc155b0dd009b7e179e9b38ced20406300f5fe109e7f62d0c1"
+dependencies = [
+ "chrono",
+ "jiff 1.1.1",
+ "serde",
 ]
 
 [[package]]
@@ -5232,7 +5608,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.3",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -5448,7 +5824,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5478,18 +5854,18 @@ version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "998b056554fbe42e03ae0e152895cd1a7e1002aec800fdc6635d20270260c46f"
 dependencies = [
- "bit-set",
+ "bit-set 0.8.0",
  "regex-automata",
  "regex-syntax",
 ]
 
 [[package]]
 name = "fancy-regex"
-version = "0.18.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1e1dacd0d2082dfcf1351c4bdd566bbe89a2b263235a2b50058f1e130a47277"
+checksum = "f4c0c707940e9d2a4b631e00c38ca68e562893adadfb411ec81e4dad22e052f2"
 dependencies = [
- "bit-set",
+ "bit-set 0.8.0",
  "regex-automata",
  "regex-syntax",
 ]
@@ -5502,7 +5878,7 @@ checksum = "4e7f34442dbe69c60fe8eaf58a8cafff81a1f278816d8ab4db255b3bef4ac3c4"
 dependencies = [
  "getrandom 0.3.4",
  "libm",
- "siphasher 1.0.4",
+ "siphasher",
 ]
 
 [[package]]
@@ -5711,20 +6087,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "fraction"
-version = "0.15.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e076045bb43dac435333ed5f04caf35c7463631d0dae2deb2638d94dd0a5b872"
-dependencies = [
- "lazy_static",
- "num",
-]
-
-[[package]]
 name = "from_variant"
-version = "3.0.0"
+version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5ff35a391aef949120a0340d690269b3d9f63460a6106e99bd07b961f345ea9"
+checksum = "4bff1743d3da24557b54444a7ac6bb7b5730401a7ce6553d65bfee4665d81cfa"
 dependencies = [
  "swc_macros_common",
  "syn 2.0.119",
@@ -6052,7 +6418,7 @@ dependencies = [
  "bstr",
  "gix-error",
  "itoa",
- "jiff",
+ "jiff 0.2.46",
 ]
 
 [[package]]
@@ -6327,7 +6693,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1"
 dependencies = [
  "ahash",
- "allocator-api2 0.2.21",
 ]
 
 [[package]]
@@ -6484,9 +6849,9 @@ dependencies = [
 
 [[package]]
 name = "hstr"
-version = "3.0.6"
+version = "5.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83bb87e4b300d73412f6dcc7022ee7741452b51b155c2b06e5994d0770c2dbe2"
+checksum = "a928d1605c2dd6963e9c9d6f25bb7eca80830845654f2c837dc2343cfb294671"
 dependencies = [
  "hashbrown 0.14.5",
  "new_debug_unreachable",
@@ -6501,6 +6866,17 @@ name = "html-escape"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
+
+[[package]]
+name = "html5ever"
+version = "0.40.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "456a1a377e608e555d22ddab27ac0114bc7a7b4199078108e34c2aeae6c9b130"
+dependencies = [
+ "log",
+ "markup5ever",
+ "memchr",
+]
 
 [[package]]
 name = "htmlescape"
@@ -6703,8 +7079,8 @@ dependencies = [
 
 [[package]]
 name = "hyperchad_actions"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "hyperchad_color",
  "hyperchad_transformer_models",
@@ -6716,8 +7092,8 @@ dependencies = [
 
 [[package]]
 name = "hyperchad_color"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "color-hex",
  "log",
@@ -6727,25 +7103,23 @@ dependencies = [
 
 [[package]]
 name = "hyperchad_docs_config"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80ee8dcabbadc4107bff1e8006241f9640d5cca4b0b2cadfe3daf434bc54b563"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 
 [[package]]
 name = "hyperchad_docs_config_derive"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad7d8a3989e4b0468a9e5a3928f16eb413cb183de1d1ba301ad7dec9ba002424"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.9",
 ]
 
 [[package]]
 name = "hyperchad_markdown"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "hyperchad_color",
  "hyperchad_transformer",
@@ -6758,8 +7132,8 @@ dependencies = [
 
 [[package]]
 name = "hyperchad_transformer"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "html-escape",
  "hyperchad_actions",
@@ -6775,8 +7149,8 @@ dependencies = [
 
 [[package]]
 name = "hyperchad_transformer_models"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "libm",
  "serde",
@@ -6861,7 +7235,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.58.0",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -7268,6 +7642,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "is-docker"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "928bae27f42bc99b60d9ac7334e3a21d10ad8f1835a4e12ec3ec0464765ed1b3"
+dependencies = [
+ "once_cell",
+]
+
+[[package]]
 name = "is-macro"
 version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7287,7 +7670,17 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "is-wsl"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173609498df190136aa7dea1a91db051746d339e18476eed5ca40521f02d7aa5"
+dependencies = [
+ "is-docker",
+ "once_cell",
 ]
 
 [[package]]
@@ -7344,14 +7737,28 @@ version = "0.2.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
 dependencies = [
- "jiff-core",
- "jiff-static",
+ "jiff-core 0.1.8",
+ "jiff-static 0.2.46",
  "jiff-tzdb-platform",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core 1.1.1",
+ "jiff-static 1.1.1",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
 ]
 
 [[package]]
@@ -7364,15 +7771,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "jiff-static"
 version = "0.2.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba"
 dependencies = [
- "jiff-core",
+ "jiff-core 0.1.8",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core 1.1.1",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -7412,38 +7840,65 @@ dependencies = [
 
 [[package]]
 name = "jsonschema"
-version = "0.47.0"
+version = "0.66.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "281c43ff06dcb331e9356d30e38853d559ce3d0a3f693e0b0e102667dec14fb1"
+checksum = "4c61a58bdc092eb91bc2b8753f82109b0a317b892cc74da6e56141375da9326b"
 dependencies = [
  "ahash",
  "bytecount",
  "data-encoding",
  "email_address",
- "fancy-regex 0.18.0",
- "fraction",
- "getrandom 0.3.4",
- "idna",
+ "fancy-regex 0.21.0",
  "itoa",
+ "jsonschema-graph",
  "jsonschema-regex",
- "num-cmp",
+ "jsonschema-value",
+ "num-bigint",
+ "num-integer",
  "num-traits",
  "percent-encoding",
  "referencing",
  "regex",
  "serde",
  "serde_json",
+ "strum 0.28.0",
  "unicode-general-category",
  "uuid-simd",
 ]
 
 [[package]]
-name = "jsonschema-regex"
-version = "0.47.0"
+name = "jsonschema-graph"
+version = "0.66.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee0b351864e7ffbc5db9273daf7fa1b4d5177b0946713d667ca571b83c0b4045"
+checksum = "ad5e5b98294f58c524d65562fed8c6d50c6326f4d85bccebe2407e96a004a393"
+dependencies = [
+ "ahash",
+ "jsonschema-value",
+ "referencing",
+ "serde_json",
+]
+
+[[package]]
+name = "jsonschema-regex"
+version = "0.66.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f85528c391db0b0197f06b8ebae6e75896619651f94af94d0328488bbda0cad5"
 dependencies = [
  "regex-syntax",
+]
+
+[[package]]
+name = "jsonschema-value"
+version = "0.66.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a339befdd8d68a7f4c4d0a68cd31daf31808a292395a9a48d193c7cd02fa066"
+dependencies = [
+ "ahash",
+ "bytecount",
+ "memchr",
+ "num-traits",
+ "serde_json",
+ "zmij",
 ]
 
 [[package]]
@@ -7753,6 +8208,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "lua-src"
+version = "551.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc850974ab58b3b4bb65ac2415a077861a1c16b087629ee01cd04ccb9c82be61"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "luajit-src"
+version = "210.7.5+63c8f1a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a98fb6f037124098f4c2283286a0431a4bb0b1d243b90ca1a4d34dd268ea5b96"
+dependencies = [
+ "cc",
+ "which 8.0.7",
+]
+
+[[package]]
 name = "lz4_flex"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7794,6 +8268,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "markup5ever"
+version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ab3dc68ac4a0f5719e560136778c1ee716e296030d75dbd4484e37e39e3a842"
+dependencies = [
+ "log",
+ "tendril",
+ "web_atoms",
+]
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7813,6 +8298,12 @@ name = "matchit"
 version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8863b587001c1b9a8a4e36008cebc6b3612cb1226fe2de94858e06092687b608"
+
+[[package]]
+name = "maybe-dangling"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65"
 
 [[package]]
 name = "md-5"
@@ -7961,9 +8452,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "mlua"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983"
+dependencies = [
+ "bstr",
+ "either",
+ "erased-serde",
+ "libc",
+ "maybe-dangling",
+ "mlua-sys",
+ "num-traits",
+ "parking_lot 0.12.5",
+ "rustc-hash 2.1.1",
+ "serde",
+ "serde-value",
+]
+
+[[package]]
+name = "mlua-sys"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8db86de232224cf3909104dd1a2b46eaf94f0f31e137dd15f1ff185a1e54a31f"
+dependencies = [
+ "cc",
+ "cfg-if",
+ "libc",
+ "lua-src",
+ "luajit-src",
+ "pkg-config",
+]
+
+[[package]]
 name = "moosicbox_arb"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "proptest",
  "serde_json",
@@ -7971,8 +8495,8 @@ dependencies = [
 
 [[package]]
 name = "moosicbox_assert"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "colored",
  "moosicbox_env_utils",
@@ -7980,13 +8504,13 @@ dependencies = [
 
 [[package]]
 name = "moosicbox_env_utils"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 
 [[package]]
 name = "moosicbox_json_utils"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7997,8 +8521,8 @@ dependencies = [
 
 [[package]]
 name = "moosicbox_profiles"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "switchy_async",
 ]
@@ -8018,6 +8542,15 @@ name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
+
+[[package]]
+name = "murmur3"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a198f9589efc03f544388dfc4a19fe8af4323662b62f598b8dcfdac62c14771c"
+dependencies = [
+ "byteorder",
+]
 
 [[package]]
 name = "murmurhash32"
@@ -8122,21 +8655,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "num"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23"
-dependencies = [
- "num-bigint",
- "num-complex",
- "num-integer",
- "num-iter",
- "num-rational",
- "num-traits",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8165,12 +8684,6 @@ dependencies = [
  "smallvec",
  "zeroize",
 ]
-
-[[package]]
-name = "num-cmp"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63335b2e2c34fae2fb0aa2cecfd9f0832a1e24b3b32ecec612c3426d46dc8aaa"
 
 [[package]]
 name = "num-complex"
@@ -8202,17 +8715,6 @@ version = "0.1.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c92800bd69a1eac91786bcfe9da64a897eb72911b8dc3095decbd07429e8048b"
 dependencies = [
- "num-integer",
- "num-traits",
-]
-
-[[package]]
-name = "num-rational"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824"
-dependencies = [
- "num-bigint",
  "num-integer",
  "num-traits",
 ]
@@ -8316,9 +8818,9 @@ dependencies = [
 
 [[package]]
 name = "once_cell"
-version = "1.21.3"
+version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d"
+checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "once_cell_polyfill"
@@ -8361,6 +8863,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
+name = "open"
+version = "5.4.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95"
+dependencies = [
+ "is-wsl",
+ "libc",
+]
+
+[[package]]
 name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8371,6 +8883,15 @@ name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+
+[[package]]
+name = "ordered-float"
+version = "2.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68f19d67e5a2795c94e73e0bb1cc1a7edeb2e28efd39e2e1c9b7a40c1108b11c"
+dependencies = [
+ "num-traits",
+]
 
 [[package]]
 name = "ordered-float"
@@ -8540,6 +9061,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
+name = "path-clean"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17359afc20d7ab31fdb42bb844c8b3bb1dabd7dcf7e68428492da7f16966fcef"
+
+[[package]]
 name = "path-slash"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8679,8 +9206,27 @@ version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fd6780a80ae0c52cc120a26a1a42c1ae51b247a253e4e06113d23d2c2edd078"
 dependencies = [
+ "phf_shared 0.11.3",
+]
+
+[[package]]
+name = "phf"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "913273894cec178f401a31ec4b656318d95473527be05c0752cc41cdc32be8b7"
+dependencies = [
+ "phf_shared 0.12.1",
+]
+
+[[package]]
+name = "phf"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "010378780309880b08997fae13be7834dba947d36393bd372f2b1556deb2a2f6"
+dependencies = [
  "phf_macros",
- "phf_shared",
+ "phf_shared 0.14.0",
+ "serde",
 ]
 
 [[package]]
@@ -8689,8 +9235,18 @@ version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aef8048c789fa5e851558d709946d6d79a8ff88c0440c587967f8e94bfb1216a"
 dependencies = [
- "phf_generator",
- "phf_shared",
+ "phf_generator 0.11.3",
+ "phf_shared 0.11.3",
+]
+
+[[package]]
+name = "phf_codegen"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b585a510fb76fdebead6897982ef2a03a21d8e6cbcca904999742a4afc6ffe"
+dependencies = [
+ "phf_generator 0.14.0",
+ "phf_shared 0.14.0",
 ]
 
 [[package]]
@@ -8699,18 +9255,28 @@ version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c80231409c20246a13fddb31776fb942c38553c51e871f8cbd687a4cfb5843d"
 dependencies = [
- "phf_shared",
+ "phf_shared 0.11.3",
  "rand 0.8.8",
 ]
 
 [[package]]
-name = "phf_macros"
-version = "0.11.3"
+name = "phf_generator"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f84ac04429c13a7ff43785d75ad27569f2951ce0ffd30a3321230db2fc727216"
+checksum = "aeb62e0959d5a1bebc965f4d15d9e2b7cea002b6b0f5ba8cde6cc26738467100"
 dependencies = [
- "phf_generator",
- "phf_shared",
+ "fastrand",
+ "phf_shared 0.14.0",
+]
+
+[[package]]
+name = "phf_macros"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fa8d0ca26d424d27630da600c6624696e7dec8bf7b3b492b383c5dc49e5e085"
+dependencies = [
+ "phf_generator 0.14.0",
+ "phf_shared 0.14.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -8722,7 +9288,25 @@ version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67eabc2ef2a60eb7faa00097bd1ffdb5bd28e62bf39990626a582201b7a754e5"
 dependencies = [
- "siphasher 1.0.4",
+ "siphasher",
+]
+
+[[package]]
+name = "phf_shared"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06005508882fb681fd97892ecff4b7fd0fee13ef1aa569f8695dae7ab9099981"
+dependencies = [
+ "siphasher",
+]
+
+[[package]]
+name = "phf_shared"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
+dependencies = [
+ "siphasher",
 ]
 
 [[package]]
@@ -8998,6 +9582,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "precomputed-hash"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
+
+[[package]]
 name = "pretty_env_logger"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9043,6 +9633,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
 dependencies = [
  "elliptic-curve",
+]
+
+[[package]]
+name = "proc-macro-crate"
+version = "3.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
+dependencies = [
+ "toml_edit 0.25.22+spec-1.1.0",
 ]
 
 [[package]]
@@ -9155,7 +9754,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d"
 dependencies = [
  "anyhow",
- "itertools 0.13.0",
+ "itertools 0.15.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -9179,8 +9778,15 @@ checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
 dependencies = [
  "bitflags 2.13.2",
  "memchr",
+ "pulldown-cmark-escape",
  "unicase",
 ]
+
+[[package]]
+name = "pulldown-cmark-escape"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
 
 [[package]]
 name = "pulley-interpreter"
@@ -9239,7 +9845,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash 2.1.1",
  "rustls 0.23.48",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -9277,9 +9883,9 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9539,13 +10145,12 @@ dependencies = [
 
 [[package]]
 name = "referencing"
-version = "0.47.0"
+version = "0.66.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "348e860aeb0b7bd035778fd11dd9cd5290d32e4aed3b8f2274a00287a9fd362b"
+checksum = "cfcf808dd79a497cf7fac45f1035de324b0a5e2b1da251f63bc7aef1590e6fd5"
 dependencies = [
  "ahash",
  "fluent-uri",
- "getrandom 0.3.4",
  "hashbrown 0.17.2",
  "itoa",
  "micromap",
@@ -9563,7 +10168,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "rustix 1.1.5",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -9743,29 +10348,29 @@ dependencies = [
 
 [[package]]
 name = "rquickjs"
-version = "0.11.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c50dc6d6c587c339edb4769cf705867497a2baf0eca8b4645fa6ecd22f02c77a"
+checksum = "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb"
 dependencies = [
  "rquickjs-core",
 ]
 
 [[package]]
 name = "rquickjs-core"
-version = "0.11.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8bf7840285c321c3ab20e752a9afb95548c75cd7f4632a0627cea3507e310c1"
+checksum = "4e1d41096cc0f517c0549e590c4aeca7ddde905b5e8db4a30b184210378f5bc5"
 dependencies = [
- "hashbrown 0.16.0",
+ "hashbrown 0.17.2",
  "relative-path",
  "rquickjs-sys",
 ]
 
 [[package]]
 name = "rquickjs-sys"
-version = "0.11.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27344601ef27460e82d6a4e1ecb9e7e99f518122095f3c51296da8e9be2b9d83"
+checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
 dependencies = [
  "cc",
 ]
@@ -10070,7 +10675,7 @@ version = "0.0.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13418b8fd029d597e35dedc36e91f47122d26075e4c86557574d9441753fb375"
 dependencies = [
- "phf",
+ "phf 0.11.3",
  "ruff_unicode_names2_generator",
 ]
 
@@ -10080,7 +10685,7 @@ version = "0.0.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37fd82af49d5685d9054e68185987acaaf62542f671b6df8935155664876bc39"
 dependencies = [
- "phf_codegen",
+ "phf_codegen 0.11.3",
  "rand 0.8.8",
 ]
 
@@ -10207,7 +10812,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10505,6 +11110,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde-value"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a1a3341211875ef120e117ea7fd5228530ae7e7036a779fdc9117be6b3282c"
+dependencies = [
+ "ordered-float 2.10.1",
+ "serde",
+]
+
+[[package]]
 name = "serde_core"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10537,9 +11152,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash 0.2.0",
  "indexmap",
@@ -10600,6 +11215,17 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
  "digest 0.10.7",
+]
+
+[[package]]
+name = "sha1"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.1",
+ "digest 0.11.3",
 ]
 
 [[package]]
@@ -10764,12 +11390,6 @@ dependencies = [
 
 [[package]]
 name = "siphasher"
-version = "0.3.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38b58827f4464d87d377d175e90bf58eb00fd8716ff0a62f80356b5e61555d0d"
-
-[[package]]
-name = "siphasher"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
@@ -10808,17 +11428,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "smartstring"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3fb72c633efbaa2dd666986505016c32c3044395ceaf881518399d2f4127ee29"
-dependencies = [
- "autocfg",
- "static_assertions",
- "version_check",
-]
-
-[[package]]
 name = "socket2"
 version = "0.5.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10835,7 +11444,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10929,7 +11538,7 @@ dependencies = [
  "ssh-key",
  "sshenv_vault_models",
  "switchy_age",
- "switchy_fs",
+ "switchy_fs 0.5.0",
  "tempfile",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
@@ -10961,7 +11570,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "psm",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10983,10 +11592,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fe895eb47f22e2ddd4dabc02bce419d2e643c8e3b585c78158b349195bc24d82"
 
 [[package]]
-name = "string_enum"
-version = "1.0.2"
+name = "string_cache"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae36a4951ca7bd1cfd991c241584a9824a70f6aff1e7d4f693fb3f2465e4030e"
+checksum = "ffa8a5dbe8b3f0bbe29d4c3225daafaeead63afdc1b65fc4c01a1384166038e6"
+dependencies = [
+ "new_debug_unreachable",
+ "parking_lot 0.12.5",
+ "phf_shared 0.14.0",
+ "precomputed-hash",
+]
+
+[[package]]
+name = "string_cache_codegen"
+version = "0.11.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "928dcdf75e47626b3617a976ec205d9f057584c371c1f23b782129268d0e6edc"
+dependencies = [
+ "phf_generator 0.14.0",
+ "phf_shared 0.14.0",
+ "proc-macro2",
+ "quote",
+]
+
+[[package]]
+name = "string_enum"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4a16d4a157a0ad540a3c17dcc5d5c078c58213f095017792db227148d4cb915"
 dependencies = [
  "quote",
  "swc_macros_common",
@@ -11066,22 +11699,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e396b6523b11ccb83120b115a0b7366de372751aa6edf19844dfb13a6af97e91"
 
 [[package]]
-name = "swc_allocator"
-version = "4.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d7eefd2c8b228a8c73056482b2ae4b3a1071fbe07638e3b55ceca8570cc48bb"
-dependencies = [
- "allocator-api2 0.2.21",
- "bumpalo",
- "hashbrown 0.14.5",
- "rustc-hash 2.1.1",
-]
-
-[[package]]
 name = "swc_atoms"
-version = "9.0.3"
+version = "11.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "845f31910b5236db42dba106e8277681098d183b9b65b8dfa88ca8abe464aeff"
+checksum = "4dc7367819a76b11456cdc06373f393dfb514fd7fb8e10819e17c8592cba9532"
 dependencies = [
  "hstr",
  "once_cell",
@@ -11090,9 +11711,9 @@ dependencies = [
 
 [[package]]
 name = "swc_common"
-version = "19.0.0"
+version = "28.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "623a4ee8bb19d87de6fc781e44e1696af20136d1c1eabf9f3712ff1fb50b6189"
+checksum = "4362316d2865a917e6f9915cb32fede122761f5c605d559ea380730e591c0e1e"
 dependencies = [
  "anyhow",
  "ast_node",
@@ -11104,7 +11725,7 @@ dependencies = [
  "once_cell",
  "rustc-hash 2.1.1",
  "serde",
- "siphasher 0.3.11",
+ "siphasher",
  "swc_atoms",
  "swc_eq_ignore_macros",
  "swc_sourcemap",
@@ -11116,9 +11737,9 @@ dependencies = [
 
 [[package]]
 name = "swc_config"
-version = "4.0.1"
+version = "7.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a737811bc412f055818d80ae999db259678e1e2dacd91639d28a61750a251373"
+checksum = "90d3236f524081811d7e6b97d2a515842e8a214b4f39680eecbc8d5a9f285d39"
 dependencies = [
  "anyhow",
  "bytes-str",
@@ -11130,9 +11751,9 @@ dependencies = [
 
 [[package]]
 name = "swc_config_macro"
-version = "1.0.1"
+version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b416e8ce6de17dc5ea496e10c7012b35bbc0e3fef38d2e065eed936490db0b3"
+checksum = "41d45cf971042540deca60c09daf6dfad2be616a88291273f16826e592333acb"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -11142,15 +11763,15 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_ast"
-version = "21.0.0"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27111582629a1cc116f9cffa6bfa501e6c849e0e66fafdf78cd404dce919117d"
+checksum = "4e5eb676330c31162ca9841cd402bcfbc02fc515cedcb6142a3bea55749d92e2"
 dependencies = [
  "bitflags 2.13.2",
  "is-macro",
  "num-bigint",
  "once_cell",
- "phf",
+ "phf 0.14.0",
  "rustc-hash 2.1.1",
  "string_enum",
  "swc_atoms",
@@ -11161,32 +11782,31 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_codegen"
-version = "24.0.0"
+version = "34.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50b8dbdc2be434883934cda8c3f6638130390032c44e1952e543252fcafd67e0"
+checksum = "2ef309fcd6465f67d38dc00637df0a146d3ea7e130835f653cfb5876f20aac92"
 dependencies = [
  "ascii",
- "compact_str 0.7.1",
+ "compact_str 0.10.0",
  "dragonbox_ecma",
  "memchr",
  "num-bigint",
  "once_cell",
  "regex",
- "rustc-hash 2.1.1",
  "serde",
- "swc_allocator",
  "swc_atoms",
  "swc_common",
  "swc_ecma_ast",
  "swc_ecma_codegen_macros",
+ "swc_ecma_utils",
  "tracing",
 ]
 
 [[package]]
 name = "swc_ecma_codegen_macros"
-version = "2.0.2"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e276dc62c0a2625a560397827989c82a93fd545fcf6f7faec0935a82cc4ddbb8"
+checksum = "46745e175b2d544dfeaa689c921f91f29239f4b8d7171cfd3d7da85c598907f1"
 dependencies = [
  "proc-macro2",
  "swc_macros_common",
@@ -11195,9 +11815,9 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_hooks"
-version = "0.5.0"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d15c2c9ef00252fed90e19e709e77fe6160922bb6838e6906a364bceaee0d744"
+checksum = "e37d534ee2286e0d52b567ce5b6a208b112bcb64e2ec6ea8630ad8d2a016fe64"
 dependencies = [
  "swc_atoms",
  "swc_common",
@@ -11207,18 +11827,17 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_parser"
-version = "35.0.0"
+version = "48.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "943b8743c57783b35b6c173b0a8ef539a6c1d06ee5d1588b2821992c3fd35f39"
+checksum = "2b352190f9cd75f6b7fb4eeb3db97d820961f2a7b40390e07080ba6af3dfa87e"
 dependencies = [
  "bitflags 2.13.2",
  "either",
  "num-bigint",
- "phf",
+ "phf 0.14.0",
  "rustc-hash 2.1.1",
  "seq-macro",
  "serde",
- "smartstring",
  "swc_atoms",
  "swc_common",
  "swc_ecma_ast",
@@ -11227,15 +11846,15 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms_base"
-version = "38.0.0"
+version = "52.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a6bfa9bb82de047afae2eadef24e7ac4e4578fe11c977d8f61423131bdef9e4"
+checksum = "b9f7a1a4cd799f6bcdb8dece90c60b7d5031526c119b82fb6c934b1ed5e5c896"
 dependencies = [
  "better_scoped_tls",
  "indexmap",
  "once_cell",
  "par-core",
- "phf",
+ "phf 0.14.0",
  "rustc-hash 2.1.1",
  "serde",
  "swc_atoms",
@@ -11249,17 +11868,17 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms_react"
-version = "42.0.0"
+version = "58.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6e3d8ec79bf7d04c8fe05b31b667d4de3dd60fa0f489ab25efe8cb4bbbfe3f1"
+checksum = "81e904e9e75708fb511ac8612d308e98ef125ab47040b0429cc84acc3de7befd"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes-str",
  "indexmap",
  "once_cell",
  "rustc-hash 2.1.1",
  "serde",
- "sha1",
+ "sha1 0.11.0",
  "string_enum",
  "swc_atoms",
  "swc_common",
@@ -11274,9 +11893,9 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms_typescript"
-version = "42.0.0"
+version = "58.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a87d3eb0b68efa61c5d467d38d1e6f4879a6f1b84526603b8e8b964458ffebb"
+checksum = "8f11ef8893bad1cabd307e03bae3bbdc943b390b26fa100f8cf4ba2c562138d0"
 dependencies = [
  "bytes-str",
  "rustc-hash 2.1.1",
@@ -11292,11 +11911,12 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_utils"
-version = "27.0.0"
+version = "37.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c91e3ed13767ac74670e9cc9895d8c3502a9086fe69fe8a23295da08e6f7e02"
+checksum = "4ad09d7209921e70deafb5d1817f6a14e4b1e004a57488f73711c656756b905b"
 dependencies = [
  "dragonbox_ecma",
+ "hashbrown 0.14.5",
  "indexmap",
  "num_cpus",
  "once_cell",
@@ -11311,9 +11931,9 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_visit"
-version = "21.0.0"
+version = "31.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c1b3a04c999c14f09d81c959f8a84f71d594f2ad2456470eb38d78532e82dda"
+checksum = "4136cfa9751a439b5d229b86d1655efb90eee76fb2b718b235ccd8733ed1d7b8"
 dependencies = [
  "new_debug_unreachable",
  "num-bigint",
@@ -11326,9 +11946,9 @@ dependencies = [
 
 [[package]]
 name = "swc_eq_ignore_macros"
-version = "1.0.1"
+version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c16ce73424a6316e95e09065ba6a207eba7765496fed113702278b7711d4b632"
+checksum = "9de7905c0881b7f3a0d2385a072e1ebb92b290581680bb9ea6f8f7defb900de5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -11367,12 +11987,11 @@ dependencies = [
 
 [[package]]
 name = "swc_ts_fast_strip"
-version = "45.0.0"
+version = "61.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dfe76584451cec204902f0822846fa0dc79ec55472425730546bea52aba44f6b"
+checksum = "141f70283df7224f1ba5734c727aaa90855483d1c790028547ee21599b049b79"
 dependencies = [
  "anyhow",
- "bytes-str",
  "serde",
  "swc_atoms",
  "swc_common",
@@ -11387,23 +12006,23 @@ dependencies = [
 
 [[package]]
 name = "swc_visit"
-version = "2.0.2"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7df72a1be54e379864cebf04f26abb4d7ee637977f62f8ec8387233f7a27e88"
+checksum = "2590162a5acb3a8c1957cbb3fe560e95fae68d1ace8268ca35b644777ba05004"
 dependencies = [
  "either",
 ]
 
 [[package]]
 name = "switchy"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "switchy_async",
  "switchy_async_macros",
  "switchy_database",
  "switchy_database_connection",
- "switchy_fs",
+ "switchy_fs 0.6.0",
  "switchy_schema",
  "switchy_time",
  "tokio",
@@ -11421,8 +12040,8 @@ dependencies = [
 
 [[package]]
 name = "switchy_async"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "flume",
  "futures 0.3.34",
@@ -11438,16 +12057,16 @@ dependencies = [
 
 [[package]]
 name = "switchy_async_macros"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "switchy_macro_toolkit",
 ]
 
 [[package]]
 name = "switchy_database"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "async-trait",
  "chrono",
@@ -11466,8 +12085,8 @@ dependencies = [
 
 [[package]]
 name = "switchy_database_connection"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "log",
  "rusqlite",
@@ -11479,13 +12098,13 @@ dependencies = [
 
 [[package]]
 name = "switchy_digest"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 
 [[package]]
 name = "switchy_env"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "log",
  "thiserror 2.0.21",
@@ -11493,8 +12112,8 @@ dependencies = [
 
 [[package]]
 name = "switchy_error_derive"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "switchy_macro_toolkit",
 ]
@@ -11502,29 +12121,45 @@ dependencies = [
 [[package]]
 name = "switchy_fs"
 version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8dcf16a0a6988f098d228570f63958843126179a0f92066f0d8207b118b89afa"
+dependencies = [
+ "libc",
+ "log",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "switchy_fs"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "libc",
  "rustix 1.1.5",
  "switchy_async",
  "switchy_random",
+ "switchy_time",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "switchy_log"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
+dependencies = [
+ "log",
+ "tracing-core",
+]
 
 [[package]]
 name = "switchy_macro_toolkit"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 
 [[package]]
 name = "switchy_pty"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
@@ -11532,22 +12167,23 @@ dependencies = [
 
 [[package]]
 name = "switchy_random"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "libm",
  "switchy_log",
+ "switchy_simulation",
 ]
 
 [[package]]
 name = "switchy_regex"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 
 [[package]]
 name = "switchy_schema"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "async-trait",
  "bytes 1.12.2",
@@ -11562,22 +12198,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "switchy_simulation"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
+
+[[package]]
 name = "switchy_thread"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
+dependencies = [
+ "switchy_time",
+]
 
 [[package]]
 name = "switchy_time"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "chrono",
+ "switchy_random",
+ "switchy_simulation",
 ]
 
 [[package]]
 name = "switchy_uuid"
-version = "0.5.0"
-source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#4afe527b1001febde2f3ee3353fdcf33fd590246"
+version = "0.6.0"
+source = "git+https://github.com/MoosicBox/MoosicBox?branch=master#457b067a17fdbd62ceb57097354be0794d504aee"
 dependencies = [
  "serde",
  "switchy_random",
@@ -11791,7 +12437,7 @@ checksum = "dfadb8526b6da90704feb293b0701a6aae62ea14983143344be2dc5ce30f1d82"
 dependencies = [
  "fnv",
  "nom 7.1.3",
- "ordered-float",
+ "ordered-float 5.5.1",
  "serde",
  "serde_json",
 ]
@@ -11848,10 +12494,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.5",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tendril"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fed54709c5b3a53d09bb1c113ea4f5ceafd1e772ddcb0030a82e1d56c087b08"
+dependencies = [
+ "new_debug_unreachable",
 ]
 
 [[package]]
@@ -12134,6 +12789,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "toml_edit"
+version = "0.25.22+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
+dependencies = [
+ "indexmap",
+ "toml_datetime 1.1.3+spec-1.1.0",
+ "toml_parser",
+ "winnow 1.0.5",
+]
+
+[[package]]
 name = "toml_parser"
 version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12322,10 +12989,6 @@ name = "triomphe"
 version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d15f4f5898bcfc5d8a8e45ed30b2f108d710c1a2e5489dbf80e078f707181bc"
-dependencies = [
- "serde",
- "stable_deref_trait",
-]
 
 [[package]]
 name = "try-lock"
@@ -12550,7 +13213,7 @@ version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 dependencies = [
- "rand 0.9.5",
+ "rand 0.10.4",
 ]
 
 [[package]]
@@ -12579,6 +13242,12 @@ checksum = "fa10c302f5a53b7ad27fd42a3996e23d096ba39b5b8dd6d9e683a05b01bee749"
 dependencies = [
  "pom",
 ]
+
+[[package]]
+name = "typed-arena"
+version = "2.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6af6ae20167a9ece4bcb41af5b80f8a1f1df981f6391189ce00fd257af04126a"
 
 [[package]]
 name = "typed-path"
@@ -13205,6 +13874,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "web_atoms"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7572660c8890448ba236b7376f27e389c6a7e1c70195622faced601f855c0ada"
+dependencies = [
+ "phf 0.14.0",
+ "phf_codegen 0.14.0",
+ "string_cache",
+ "string_cache_codegen",
+]
+
+[[package]]
 name = "webpki-roots"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13232,6 +13913,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "which"
+version = "8.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "winapi"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13253,7 +13943,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -13764,6 +14454,9 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "winreg"
@@ -13772,7 +14465,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -13783,10 +14476,11 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "worktree_setup_config"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfd9dcd572d35abcfb25da214eb600647ee3106d5fbf14d1822cd09a3a35c8da"
+checksum = "f1f87e975ac01eeeffabe7844ec6bf6889be63542cf9d17c3e1955294eb86cfb"
 dependencies = [
+ "bmux_config_composition",
  "dirs 6.0.0",
  "glob",
  "jwalk",
@@ -13803,22 +14497,24 @@ dependencies = [
 
 [[package]]
 name = "worktree_setup_copy"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "424082c0f1c5cecfda7f7832b93ecc70ca793a8a639088e431c70d497afa12db"
+checksum = "eb0f05e93353033cae58da4bd28f1ae32da984c5c201c7389aec651a46816e00"
 dependencies = [
  "jwalk",
  "log",
  "rayon",
  "reflink-copy",
+ "same-file",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "worktree_setup_git"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e070482002f7deee3ce63e919449b8734682f1ecd15cbaaeeebbca172abcfb72"
+checksum = "ff21de6743f3eff05d3ceeee78aec1a5ea3058239b19d0d3d696d7e1cf7cead3"
 dependencies = [
  "git2",
  "log",
@@ -13827,9 +14523,9 @@ dependencies = [
 
 [[package]]
 name = "worktree_setup_glob"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0901a89427d7d4eb78004aaaf940db81ad2a4e4fc2b21dc70768c68878685f4b"
+checksum = "90535bed0d78870098de806d8a49791e604b4c09c0bc2f0c739a25fde1566df6"
 dependencies = [
  "globset",
  "jwalk",
@@ -13838,11 +14534,12 @@ dependencies = [
 
 [[package]]
 name = "worktree_setup_operations"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1fad1d20b192159b6710394838167e85f1424a5d9cbff1223ff25d4555ada26"
+checksum = "0c0253a3ffc5e5a4601bb711d45b3cedbb7ba8248b0f030434ff2155b84307ca"
 dependencies = [
  "log",
+ "path-clean",
  "thiserror 2.0.21",
  "worktree_setup_config",
  "worktree_setup_copy",
