@@ -8,6 +8,7 @@ mod tests;
 mod text;
 
 use super::actions::Action;
+use super::dock::{self, Pane};
 use super::hits::Hit;
 use super::paint::{Frame, centered, theme, truncate};
 use super::{Click, Drag, ExplorerState, Outcome, UiRequest};
@@ -20,6 +21,7 @@ use bmux_tui::event::{MouseButton, MouseEvent, MouseEventKind};
 use bmux_tui::geometry::Rect;
 use bmux_tui::style::{Color, Modifier, Style};
 use bmux_tui::text_width::display_width;
+use bmux_tui_components::panel_layout::{PanelLayout, PanelSnapshot};
 use tabs::Body;
 use text::{BLine, Seg, paint_line, paint_lines};
 
@@ -71,7 +73,7 @@ impl Tab {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DetailPanel {
     key: Option<ProcessKey>,
     full: bool,
@@ -83,9 +85,10 @@ pub struct DetailPanel {
     body_rows: usize,
     /// Area painted last frame.
     area: Rect,
-    /// Panel extent (rows or cells) and saved `dock_size` when a splitter
-    /// drag began.
-    drag_from: Option<(u16, u16)>,
+    /// Where the panel docks beside the table, and its size.
+    pub panels: PanelLayout<Pane>,
+    /// Panel extent (rows or cells) when a splitter drag began.
+    drag_from: Option<u16>,
     /// Keyboard row cursor per tab (full screen): an index into `targets`.
     cursor: [Option<usize>; Tab::ALL.len()],
     /// Actionable rows of the current tab at the last paint: scroll-line
@@ -93,7 +96,46 @@ pub struct DetailPanel {
     targets: Vec<(usize, Hit)>,
 }
 
+impl Default for DetailPanel {
+    fn default() -> Self {
+        Self {
+            key: None,
+            full: false,
+            detail: None,
+            tab: Tab::default(),
+            scroll: Default::default(),
+            content_rows: 0,
+            body_rows: 0,
+            area: Rect::default(),
+            panels: dock::layout(DockPosition::Bottom, dock::DEFAULT_ROWS),
+            drag_from: None,
+            cursor: Default::default(),
+            targets: Vec::new(),
+        }
+    }
+}
+
 impl DetailPanel {
+    /// Where the panel docks and its requested size in cells.
+    pub fn dock(&self) -> (DockPosition, u16) {
+        dock::dock_of(&self.panels.snapshot().root)
+    }
+    /// Dock the panel at `dock`, `cells` rows or columns.
+    pub fn set_dock(&mut self, dock: DockPosition, cells: u16) {
+        self.panels.restore(dock::snapshot(dock, cells));
+    }
+    /// Load a saved layout (`None`: the default).
+    pub fn restore_layout(&mut self, saved: Option<&PanelSnapshot<Pane>>) {
+        self.panels
+            .restore(saved.cloned().unwrap_or_else(dock::default_snapshot));
+    }
+    /// The layout to save.
+    pub fn saved_layout(&self) -> PanelSnapshot<Pane> {
+        PanelSnapshot {
+            focus: None,
+            ..self.panels.snapshot()
+        }
+    }
     pub fn open(&mut self, key: ProcessKey, full: bool) {
         if self.key != Some(key) {
             self.detail = None;
@@ -344,7 +386,7 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState
     frame.fill(area, theme::base());
     let docked = state.detail.is_docked();
     let mut inner = area;
-    if docked && state.settings.dock == DockPosition::Right {
+    if docked && state.detail.dock().0 == DockPosition::Right {
         for y in area.y..area.y.saturating_add(area.height) {
             frame.cell(area.x, y, "┃", theme::panel_border());
         }
@@ -398,7 +440,7 @@ fn draw_title(
     let style = theme::header();
     frame.fill(r, style);
     let docked = state.detail.is_docked();
-    let bottom_dock = docked && state.settings.dock == DockPosition::Bottom;
+    let bottom_dock = docked && state.detail.dock().0 == DockPosition::Bottom;
     if bottom_dock {
         frame.hit(r, Hit::DetailSplitter);
     }
@@ -911,11 +953,10 @@ pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
                 toggle_full(state);
             } else {
                 let area = state.detail.area;
-                let extent = match state.settings.dock {
+                state.detail.drag_from = Some(match state.detail.dock().0 {
                     DockPosition::Bottom => area.height,
                     DockPosition::Right => area.width,
-                };
-                state.detail.drag_from = Some((extent, state.settings.dock_size));
+                });
             }
         }
         Hit::DetailRow { .. } | Hit::ProcessLink { .. } if left => {
@@ -934,47 +975,41 @@ pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
     Outcome::Consumed
 }
 
-/// Bounds for `dock_size` given the current main area.
-fn dock_bounds(state: &ExplorerState) -> (u16, u16) {
-    super::settings::current_dock_bounds(state)
-}
-
 pub fn handle_drag(state: &mut ExplorerState, drag: &Drag, mouse: &MouseEvent) -> Outcome {
     if drag.hit != Hit::DetailSplitter || !state.detail.is_docked() {
         state.detail.drag_from = None;
         return Outcome::Ignored;
     }
-    let (extent, saved) = state.detail.drag_from.unwrap_or_else(|| {
-        let size = state.settings.dock_size;
-        match state.settings.dock {
-            DockPosition::Bottom => (size, size),
-            DockPosition::Right => (size.saturating_mul(4), size),
-        }
-    });
-    if mouse.position == drag.origin {
-        if matches!(mouse.kind, MouseEventKind::Up(MouseButton::Left)) {
-            state.detail.drag_from = None;
-        }
+    let released = matches!(mouse.kind, MouseEventKind::Up(MouseButton::Left));
+    let Some(extent) = state.detail.drag_from else {
         return Outcome::Consumed;
-    }
-    let (lo, hi) = dock_bounds(state);
-    let size = match state.settings.dock {
-        DockPosition::Bottom => {
-            let delta = i32::from(drag.origin.y) - i32::from(mouse.position.y);
-            (i32::from(extent) + delta).clamp(i32::from(lo), i32::from(hi)) as u16
-        }
-        DockPosition::Right => {
-            let delta = i32::from(drag.origin.x) - i32::from(mouse.position.x);
-            let cells = (i32::from(extent) + delta).max(0);
-            ((cells + 3) / 4).clamp(i32::from(lo), i32::from(hi)) as u16
+    };
+    let dock = state.detail.dock().0;
+    let (moved, shown) = {
+        let arrangement = state.arrange_panels();
+        let rect = arrangement
+            .panel(&Pane::Inspector)
+            .map(|p| p.rect)
+            .unwrap_or_default();
+        match dock {
+            DockPosition::Bottom => (
+                i32::from(drag.origin.y) - i32::from(mouse.position.y),
+                rect.height,
+            ),
+            DockPosition::Right => (
+                i32::from(drag.origin.x) - i32::from(mouse.position.x),
+                rect.width,
+            ),
         }
     };
-    state.settings.dock_size = size;
-    if matches!(mouse.kind, MouseEventKind::Up(MouseButton::Left)) {
+    let delta = i32::from(extent) + moved - i32::from(shown);
+    if delta != 0 {
+        // At a limit the layout refuses; the panel simply stops there.
+        let _ = state.detail.panels.resize(&Pane::Inspector, None, delta);
+    }
+    if released {
         state.detail.drag_from = None;
-        if size != saved {
-            state.request(UiRequest::SaveSettings);
-        }
+        state.save_panels();
     }
     Outcome::Consumed
 }

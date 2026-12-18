@@ -14,6 +14,7 @@ pub mod actions;
 pub mod assistant;
 pub mod chrome;
 pub mod detail_panel;
+pub mod dock;
 pub mod help;
 pub mod hits;
 pub mod overlays;
@@ -159,7 +160,7 @@ impl Default for ExplorerState {
 impl ExplorerState {
     pub fn new(settings: ExplorerSettings, rules: Vec<crate::procs::watch::WatchRule>) -> Self {
         let table = table::TableView::new(&settings);
-        Self {
+        let mut state = Self {
             store: ProcessStore::new(),
             table,
             search: search::SearchBar::default(),
@@ -186,7 +187,9 @@ impl ExplorerState {
             escalations: Vec::new(),
             last_area: Rect::default(),
             settings,
-        }
+        };
+        state.detail.restore_layout(state.settings.panels.as_ref());
+        state
     }
 
     pub fn flash(&mut self, message: impl Into<String>) {
@@ -444,31 +447,13 @@ impl ExplorerState {
         let main_full = main;
         let main = work;
         let (table, dock) = if self.detail.is_docked() && self.screen == Screen::Processes {
-            match self.settings.dock {
-                DockPosition::Bottom => {
-                    let h = self
-                        .settings
-                        .dock_size
-                        .clamp(6, main.height.saturating_sub(5).max(6))
-                        .min(main.height);
-                    (
-                        Rect::new(main.x, main.y, main.width, main.height - h),
-                        Rect::new(main.x, main.y + main.height - h, main.width, h),
-                    )
-                }
-                DockPosition::Right => {
-                    let w = self
-                        .settings
-                        .dock_size
-                        .saturating_mul(4)
-                        .clamp(30, main.width.saturating_sub(40).max(30))
-                        .min(main.width);
-                    (
-                        Rect::new(main.x, main.y, main.width - w, main.height),
-                        Rect::new(main.x + main.width - w, main.y, w, main.height),
-                    )
-                }
-            }
+            let arrangement = self.detail.panels.arrange(main);
+            let rect = |pane| {
+                arrangement
+                    .panel(&pane)
+                    .map_or_else(Rect::default, |p| p.rect)
+            };
+            (rect(dock::Pane::Table), rect(dock::Pane::Inspector))
         } else {
             (main, Rect::new(main.x, main.y + main.height, main.width, 0))
         };
@@ -477,6 +462,7 @@ impl ExplorerState {
             toolbar,
             search,
             main: main_full,
+            panels: main,
             table,
             dock,
             assistant,
@@ -971,13 +957,7 @@ impl ExplorerState {
                     self.flash("No notification with an action");
                 }
             }
-            Action::ToggleDock => {
-                self.settings.dock = match self.settings.dock {
-                    DockPosition::Bottom => DockPosition::Right,
-                    DockPosition::Right => DockPosition::Bottom,
-                };
-                self.request(UiRequest::SaveSettings);
-            }
+            Action::ToggleDock => self.toggle_dock(),
             Action::ContextMenu => {
                 if let Some(key) = selected {
                     let at = self.menu_anchor(key);
@@ -1167,6 +1147,59 @@ impl ExplorerState {
             self.table.select(key);
         }
         visible
+    }
+
+    /// Lay out the table and the details panel where the last frame did,
+    /// for resizing.
+    pub fn arrange_panels(
+        &mut self,
+    ) -> &bmux_tui_components::panel_layout::Arrangement<dock::Pane> {
+        let area = self.layout(self.last_area).panels;
+        self.detail.panels.arrange_in(area)
+    }
+
+    /// Save the panel layout if it changed.
+    pub fn save_panels(&mut self) {
+        self.detail.panels.drain_events();
+        let saved = self.detail.saved_layout();
+        let current = self
+            .settings
+            .panels
+            .clone()
+            .unwrap_or_else(dock::default_snapshot);
+        if saved != current {
+            self.settings.panels = Some(saved);
+            if self.outbox.last() != Some(&UiRequest::SaveSettings) {
+                self.request(UiRequest::SaveSettings);
+            }
+        }
+    }
+
+    /// Dock the details panel on the other side, keeping its size.
+    pub fn toggle_dock(&mut self) {
+        let (from, cells) = self.detail.dock();
+        let to = match from {
+            DockPosition::Bottom => DockPosition::Right,
+            DockPosition::Right => DockPosition::Bottom,
+        };
+        self.detail.set_dock(to, dock::convert(cells, from, to));
+        self.save_panels();
+    }
+
+    /// Grow (`steps > 0`) or shrink the details panel by whole steps.
+    /// Returns whether it changed (at a limit the layout refuses).
+    pub fn resize_dock(&mut self, steps: i32) -> bool {
+        let delta = steps * i32::from(dock::step(self.detail.dock().0));
+        self.arrange_panels();
+        let resized = self
+            .detail
+            .panels
+            .resize(&dock::Pane::Inspector, None, delta)
+            .is_ok();
+        if resized {
+            self.save_panels();
+        }
+        resized
     }
 
     pub fn set_preset(&mut self, preset: crate::procs::columns::Preset) {
@@ -1584,6 +1617,8 @@ pub struct Layout {
     /// The docked assistant panel (zero-sized when not shown).
     pub assistant: Rect,
     pub main: Rect,
+    /// Where the table and the docked details panel are laid out.
+    pub panels: Rect,
     pub table: Rect,
     pub dock: Rect,
     pub fkeys: Rect,

@@ -541,7 +541,7 @@ fn keyboard_toggle_delete_and_navigation() {
     assert_eq!(state.watches_view.selected, 0);
     assert!(state.take_requests().contains(&UiRequest::SaveSettings));
     assert!(
-        state.settings.dock == crate::config::DockPosition::Bottom,
+        state.detail.dock().0 == crate::config::DockPosition::Bottom,
         "d must not toggle the dock"
     );
 }

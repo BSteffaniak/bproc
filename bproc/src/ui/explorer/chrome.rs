@@ -844,7 +844,7 @@ fn chip_specs(state: &ExplorerState, screen: Screen) -> Vec<ChipSpec> {
     }
     if processes {
         if state.detail.is_docked() {
-            let (long, short) = match s.dock {
+            let (long, short) = match state.detail.dock().0 {
                 crate::config::DockPosition::Bottom => ("Dock: bottom", "Dock"),
                 crate::config::DockPosition::Right => ("Dock: right", "Dock"),
             };

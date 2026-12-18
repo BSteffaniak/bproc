@@ -1,6 +1,8 @@
 // Configuration save/restore functionality
 
+use crate::ui::explorer::dock::{self, Pane};
 use anyhow::{Context, Result};
+use bmux_tui_components::panel_layout::PanelSnapshot;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -246,10 +248,14 @@ pub struct ExplorerSettings {
     pub hide_kernel_threads: bool,
     pub only_mine: bool,
     pub net_active_only: bool,
+    /// Where the details panel docks and its size (absent = default).
     #[serde(deserialize_with = "lenient")]
-    pub dock: DockPosition,
-    /// Detail panel height (bottom) or width (right) in cells.
-    pub dock_size: u16,
+    pub panels: Option<PanelSnapshot<Pane>>,
+    /// Before `panels`: converted on load, never written.
+    #[serde(rename = "dock", deserialize_with = "lenient", skip_serializing)]
+    pub legacy_dock: Option<DockPosition>,
+    #[serde(rename = "dock_size", deserialize_with = "lenient", skip_serializing)]
+    pub legacy_dock_size: Option<u16>,
     pub show_meters: bool,
     pub per_core_meters: bool,
     pub heat_colors: bool,
@@ -273,8 +279,9 @@ impl Default for ExplorerSettings {
             hide_kernel_threads: true,
             only_mine: false,
             net_active_only: false,
-            dock: DockPosition::Bottom,
-            dock_size: 14,
+            panels: None,
+            legacy_dock: None,
+            legacy_dock_size: None,
             show_meters: true,
             per_core_meters: true,
             heat_colors: true,
@@ -285,15 +292,16 @@ impl Default for ExplorerSettings {
     }
 }
 
-/// Largest `dock_size` accepted from a config file.
-pub const DOCK_SIZE_MAX: u16 = 1000;
-
 impl ExplorerSettings {
-    /// Clamp values a hand-edited file could make unusable.
+    /// Convert settings older files wrote.
     pub fn sanitize(&mut self) {
-        self.dock_size = self
-            .dock_size
-            .clamp(crate::ui::explorer::settings::DOCK_MIN_ROWS, DOCK_SIZE_MAX);
+        let (dock, size) = (self.legacy_dock.take(), self.legacy_dock_size.take());
+        if self.panels.is_none() && (dock.is_some() || size.is_some()) {
+            self.panels = Some(dock::legacy_snapshot(
+                dock.unwrap_or_default(),
+                size.unwrap_or(dock::DEFAULT_ROWS),
+            ));
+        }
     }
 
     pub fn columns_for(
@@ -629,16 +637,43 @@ mod tests {
     }
 
     #[test]
-    fn dock_size_is_clamped_on_load() {
+    fn old_dock_settings_convert_to_a_panel_layout() {
         let path = temp_path("dock");
-        for (written, loaded) in [(0, 6), (3, 6), (14, 14), (60_000, DOCK_SIZE_MAX)] {
-            fs::write(
-                &path,
-                format!(r#"{{"explorer": {{"dock_size": {written}}}}}"#),
-            )
-            .unwrap();
-            assert_eq!(Config::load_from(&path).unwrap().explorer.dock_size, loaded);
+        for (written, expected) in [
+            (
+                r#"{"dock_size": 3}"#,
+                dock::snapshot(DockPosition::Bottom, 6),
+            ),
+            (
+                r#"{"dock_size": 20}"#,
+                dock::snapshot(DockPosition::Bottom, 20),
+            ),
+            (
+                r#"{"dock": "Right", "dock_size": 12}"#,
+                dock::snapshot(DockPosition::Right, 48),
+            ),
+            (
+                r#"{"dock": "Right"}"#,
+                dock::snapshot(DockPosition::Right, 56),
+            ),
+        ] {
+            fs::write(&path, format!(r#"{{"explorer": {written}}}"#)).unwrap();
+            let loaded = Config::load_from(&path).unwrap().explorer;
+            assert_eq!(loaded.panels, Some(expected), "{written}");
+            assert_eq!((loaded.legacy_dock, loaded.legacy_dock_size), (None, None));
+            // Saved again, only the layout is written.
+            let config = Config {
+                explorer: loaded.clone(),
+                ..Config::default()
+            };
+            config.save_to(&path).unwrap();
+            let text = fs::read_to_string(&path).unwrap();
+            assert!(!text.contains("dock_size"), "{text}");
+            assert_eq!(Config::load_from(&path).unwrap().explorer, loaded);
         }
+        // A fresh config keeps the default layout implicit.
+        fs::write(&path, r#"{"explorer": {}}"#).unwrap();
+        assert_eq!(Config::load_from(&path).unwrap().explorer.panels, None);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

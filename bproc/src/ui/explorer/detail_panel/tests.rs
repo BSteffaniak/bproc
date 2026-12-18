@@ -293,7 +293,7 @@ fn every_tab_renders_at_every_size_without_escaping_its_area() {
                     (220, 70),
                 ] {
                     let mut state = fixture();
-                    state.settings.dock = dock;
+                    state.detail.set_dock(dock, 14);
                     state.detail.set_full(full);
                     state.detail.set_tab(tab);
                     let area = Rect::new(0, 0, w, h);
@@ -600,7 +600,7 @@ fn exited_process_shows_banner_and_disables_actions() {
 #[test]
 fn bottom_splitter_drag_resizes_and_saves() {
     let mut state = fixture();
-    state.settings.dock_size = 14;
+    state.detail.set_dock(DockPosition::Bottom, 14);
     let (_, area) = render_laid_out(&mut state, 120, 50);
     state.take_requests();
     let grip = rect(&state, Hit::DetailSplitter);
@@ -612,7 +612,7 @@ fn bottom_splitter_drag_resizes_and_saves() {
         MouseEventKind::Drag(MouseButton::Left),
         Point::new(start.x, start.y - 3),
     );
-    assert_eq!(state.settings.dock_size, area.height + 3);
+    assert_eq!(state.detail.dock().1, area.height + 3);
     mouse(
         &mut state,
         MouseEventKind::Up(MouseButton::Left),
@@ -633,14 +633,13 @@ fn bottom_splitter_drag_resizes_and_saves() {
         MouseEventKind::Drag(MouseButton::Left),
         Point::new(grip.x + 2, 49),
     );
-    assert_eq!(state.settings.dock_size, 6);
+    assert_eq!(state.detail.dock().1, 6);
 }
 
 #[test]
-fn right_splitter_drag_uses_four_cell_units() {
+fn right_splitter_drag_resizes_and_saves() {
     let mut state = fixture();
-    state.settings.dock = DockPosition::Right;
-    state.settings.dock_size = 12;
+    state.detail.set_dock(DockPosition::Right, 48);
     let (_, area) = render_laid_out(&mut state, 160, 40);
     let grip = rect(&state, Hit::DetailSplitter);
     assert_eq!((grip.x, grip.width, grip.height), (area.x, 1, area.height));
@@ -651,7 +650,7 @@ fn right_splitter_drag_uses_four_cell_units() {
         MouseEventKind::Drag(MouseButton::Left),
         Point::new(start.x - 8, start.y),
     );
-    assert_eq!(state.settings.dock_size, 14);
+    assert_eq!(state.detail.dock(), (DockPosition::Right, 56));
     state.take_requests();
     mouse(
         &mut state,
@@ -664,14 +663,15 @@ fn right_splitter_drag_uses_four_cell_units() {
 #[test]
 fn click_without_drag_does_not_resize_or_save() {
     let mut state = fixture();
-    state.settings.dock_size = 200;
+    state.detail.set_dock(DockPosition::Bottom, 200);
+    state.save_panels();
     render_laid_out(&mut state, 120, 40);
     state.take_requests();
     let grip = rect(&state, Hit::DetailSplitter);
     let at = Point::new(grip.x + 2, grip.y);
     mouse(&mut state, MouseEventKind::Down(MouseButton::Left), at);
     mouse(&mut state, MouseEventKind::Up(MouseButton::Left), at);
-    assert_eq!(state.settings.dock_size, 200);
+    assert_eq!(state.detail.dock().1, 200);
     assert!(state.take_requests().is_empty());
 }
 
@@ -1099,4 +1099,18 @@ fn limits_tab_lists_cgroups_when_known() {
     let text = all_text(&render(&mut state, Rect::new(0, 0, 110, 24), 110, 24));
     assert!(text.contains("Limits unavailable"), "{text}");
     assert!(!text.contains("CGROUP"));
+}
+
+#[test]
+fn dock_toggle_saves_the_layout_and_a_new_state_restores_it() {
+    let mut state = fixture();
+    state.save_panels();
+    assert!(state.take_requests().is_empty(), "defaults are not written");
+    state.toggle_dock();
+    assert_eq!(state.detail.dock(), (DockPosition::Right, 56));
+    assert_eq!(state.take_requests(), vec![UiRequest::SaveSettings]);
+    let restored = ExplorerState::new(state.settings.clone(), Vec::new());
+    assert_eq!(restored.detail.dock(), (DockPosition::Right, 56));
+    state.toggle_dock();
+    assert_eq!(state.detail.dock(), (DockPosition::Bottom, 14));
 }

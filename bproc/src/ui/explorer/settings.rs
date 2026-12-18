@@ -18,54 +18,6 @@ use std::time::Duration;
 /// Refresh interval choices in milliseconds.
 pub const REFRESH_STEPS: [u64; 9] = [250, 500, 750, 1000, 1500, 2000, 3000, 5000, 10_000];
 pub const ESCALATE_RANGE: (u64, u64) = (1, 60);
-/// Fallback `dock_size` bounds used before the first frame has a size.
-pub const DOCK_SIZE_RANGE: (u16, u16) = (6, 40);
-/// Smallest bottom dock in rows; the table keeps at least 5 rows.
-pub const DOCK_MIN_ROWS: u16 = 6;
-/// Smallest right dock in `dock_size` units (×4 cells = 32 columns, above
-/// the 30-column floor layout enforces); the table keeps 40 columns.
-pub const DOCK_MIN_UNITS: u16 = 8;
-
-/// `dock_size` bounds for `dock` inside a main area of `main_w`×`main_h`:
-/// the range in which every step visibly changes the panel. Shared by the
-/// Settings stepper and the splitter drag so they never disagree.
-pub fn dock_size_bounds(dock: DockPosition, main_w: u16, main_h: u16) -> (u16, u16) {
-    match dock {
-        DockPosition::Bottom => (DOCK_MIN_ROWS, main_h.saturating_sub(5).max(DOCK_MIN_ROWS)),
-        DockPosition::Right => (
-            DOCK_MIN_UNITS,
-            (main_w.saturating_sub(40) / 4).max(DOCK_MIN_UNITS),
-        ),
-    }
-}
-
-/// `dock_size` bounds for the current dock and terminal size.
-pub fn current_dock_bounds(state: &ExplorerState) -> (u16, u16) {
-    let main = state.layout(state.last_area).main;
-    if main.width == 0 || main.height == 0 {
-        let lo = match state.settings.dock {
-            DockPosition::Bottom => DOCK_MIN_ROWS,
-            DockPosition::Right => DOCK_MIN_UNITS,
-        };
-        return (lo, DOCK_SIZE_RANGE.1.max(lo));
-    }
-    dock_size_bounds(state.settings.dock, main.width, main.height)
-}
-
-/// Step `current` by `delta` within `(lo, hi)`. A step never moves the
-/// value the wrong way: `+` leaves a size already above `hi` (e.g. dragged
-/// on a larger terminal) alone and `-` leaves one below `lo` alone; other
-/// steps start from the size actually shown.
-pub fn step_dock_size(current: u16, delta: i32, (lo, hi): (u16, u16)) -> u16 {
-    if delta == 0 || (delta > 0 && current >= hi) || (delta < 0 && current <= lo) {
-        return current;
-    }
-    let shown = current.clamp(lo, hi);
-    shown
-        .saturating_add_signed(delta.clamp(-100, 100) as i16)
-        .clamp(lo, hi)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
     Refresh,
@@ -242,17 +194,19 @@ pub fn step_refresh(current: u64, delta: i32) -> u64 {
 }
 
 /// Current value text for `item`.
-pub fn value_text(item: Item, s: &ExplorerSettings, armed_reset: bool) -> String {
+pub fn value_text(item: Item, state: &ExplorerState, armed_reset: bool) -> String {
+    let s = &state.settings;
+    let (dock, cells) = state.detail.dock();
     match item {
         Item::Refresh => format_ms(s.refresh_ms),
         Item::EscalateAfter => format!("{}s", s.escalate_after_secs),
-        Item::Dock => match s.dock {
+        Item::Dock => match dock {
             DockPosition::Bottom => "Bottom".into(),
             DockPosition::Right => "Right".into(),
         },
-        Item::DockSize => match s.dock {
-            DockPosition::Bottom => format!("{} rows", s.dock_size),
-            DockPosition::Right => format!("{} cols", s.dock_size.saturating_mul(4)),
+        Item::DockSize => match dock {
+            DockPosition::Bottom => format!("{cells} rows"),
+            DockPosition::Right => format!("{cells} cols"),
         },
         Item::Preset => s.preset.label().into(),
         Item::Columns => format!("{} columns", s.columns_for(s.preset).len()),
@@ -482,7 +436,7 @@ fn draw_item(
         return;
     }
     let cx = r.right() - control_w - 1;
-    let value = value_text(item, &state.settings, armed);
+    let value = value_text(item, state, armed);
     match item.kind() {
         Kind::Toggle => {
             let on = value == "On";
@@ -584,20 +538,11 @@ pub fn adjust(state: &mut ExplorerState, item: Item, delta: i32) {
             s.escalate_after_secs = next;
         }
         Item::DockSize => {
-            let bounds = current_dock_bounds(state);
-            let s = &mut state.settings;
-            let next = step_dock_size(s.dock_size, delta, bounds);
-            if next == s.dock_size {
+            if !state.resize_dock(delta.signum()) {
                 return;
             }
-            s.dock_size = next;
         }
-        Item::Dock => {
-            s.dock = match s.dock {
-                DockPosition::Bottom => DockPosition::Right,
-                DockPosition::Right => DockPosition::Bottom,
-            };
-        }
+        Item::Dock => state.toggle_dock(),
         Item::Preset => {
             let n = Preset::ALL.len() as i32;
             let i = Preset::ALL.iter().position(|p| *p == s.preset).unwrap_or(0) as i32;
@@ -638,6 +583,7 @@ fn activate(settings: &mut SettingsState, state: &mut ExplorerState, item: Item)
 pub fn reset(state: &mut ExplorerState) {
     let previous_refresh = state.settings.refresh_ms;
     state.settings = ExplorerSettings::default();
+    state.detail.restore_layout(None);
     state.table.on_preset_changed(&state.settings);
     state.table.mark_dirty();
     if state.settings.refresh_ms != previous_refresh {
@@ -759,6 +705,7 @@ pub fn handle(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::explorer::dock;
     use crate::ui::explorer::overlays::Overlay;
     use crate::ui::explorer::screens::test_support::*;
 
@@ -879,85 +826,55 @@ mod tests {
             .unwrap();
         click(&mut state, minus.x, minus.y);
         assert_eq!(state.settings.refresh_ms, 1000);
-        state.settings.dock_size = 6;
+        state.detail.set_dock(DockPosition::Bottom, 6);
         adjust(&mut state, Item::DockSize, -1);
-        assert_eq!(state.settings.dock_size, 6);
+        assert_eq!(state.detail.dock().1, 6);
         state.settings.escalate_after_secs = 1;
         adjust(&mut state, Item::EscalateAfter, -5);
         assert_eq!(state.settings.escalate_after_secs, 1);
     }
 
     #[test]
-    fn dock_size_steps_use_layout_bounds() {
+    fn dock_size_steps_within_layout_limits() {
         // Bottom dock on a tall terminal: a splitter drag may go past 40.
         let mut state = ExplorerState::default();
         open(&mut state);
         render(&mut state, 120, 90);
-        let (lo, hi) = current_dock_bounds(&state);
-        assert_eq!(lo, DOCK_MIN_ROWS);
+        let panels = state.layout(state.last_area).panels;
+        let hi = panels.height - dock::TABLE_MIN.1;
         assert!(hi > 51, "tall terminal allows a big dock: {hi}");
-        state.settings.dock_size = 50;
+        state.detail.set_dock(DockPosition::Bottom, 50);
+        state.take_requests();
         adjust(&mut state, Item::DockSize, 1);
-        assert_eq!(state.settings.dock_size, 51, "+ grows, never snaps to 40");
-        state.settings.dock_size = hi;
+        assert_eq!(state.detail.dock().1, 51, "+ grows, never snaps to 40");
+        assert_eq!(state.take_requests(), vec![UiRequest::SaveSettings]);
+        state.detail.set_dock(DockPosition::Bottom, hi);
         adjust(&mut state, Item::DockSize, 1);
-        assert_eq!(state.settings.dock_size, hi);
+        assert_eq!(state.detail.dock().1, hi);
 
         // Above the current maximum (terminal shrank): + keeps, - steps down
         // from the size actually shown.
-        state.settings.dock_size = 500;
+        state.detail.set_dock(DockPosition::Bottom, 500);
         adjust(&mut state, Item::DockSize, 1);
-        assert_eq!(state.settings.dock_size, 500);
+        assert_eq!(state.detail.dock().1, 500);
         adjust(&mut state, Item::DockSize, -1);
-        assert_eq!(state.settings.dock_size, hi - 1);
+        assert_eq!(state.detail.dock().1, hi - 1);
 
-        // Right dock: every step above the minimum changes the width.
-        state.settings.dock = DockPosition::Right;
+        // Right dock: four columns a step, the table keeping its 40.
         render(&mut state, 200, 40);
-        let (lo, hi) = current_dock_bounds(&state);
-        assert_eq!(lo, DOCK_MIN_UNITS);
-        assert!(
-            lo * 4 >= 30,
-            "minimum is wider than layout's 30-column floor"
-        );
-        assert_eq!(hi, (200 - 40) / 4);
-        state.settings.dock_size = lo;
+        state.detail.set_dock(DockPosition::Right, dock::MIN_COLS);
         adjust(&mut state, Item::DockSize, -1);
-        assert_eq!(state.settings.dock_size, lo);
-        state.settings.dock_size = 6;
+        assert_eq!(state.detail.dock().1, dock::MIN_COLS);
+        state.detail.set_dock(DockPosition::Right, 24);
         adjust(&mut state, Item::DockSize, -1);
-        assert_eq!(state.settings.dock_size, 6, "- never grows a tiny size");
+        assert_eq!(state.detail.dock().1, 24, "- never grows a tiny size");
         adjust(&mut state, Item::DockSize, 1);
-        assert_eq!(state.settings.dock_size, lo + 1);
-    }
-
-    #[test]
-    fn dock_size_bounds_match_layout() {
-        for (w, h) in [(200u16, 90u16), (120, 40), (80, 24), (60, 12), (20, 8)] {
-            for dock in [DockPosition::Bottom, DockPosition::Right] {
-                let mut state = ExplorerState::default();
-                state.settings.dock = dock;
-                state.last_area = Rect::new(0, 0, w, h);
-                state.detail.open(key_of(1), false);
-                let main = state.layout(state.last_area).main;
-                let (lo, hi) = dock_size_bounds(dock, main.width, main.height);
-                assert!(lo <= hi);
-                // Within the bounds, distinct sizes give distinct panels
-                // whenever the area is big enough to honour them.
-                let mut extent = |size: u16| {
-                    state.settings.dock_size = size;
-                    let dock_rect = state.layout(state.last_area).dock;
-                    match dock {
-                        DockPosition::Bottom => dock_rect.height,
-                        DockPosition::Right => dock_rect.width,
-                    }
-                };
-                if hi > lo && main.height > 11 && main.width > 72 {
-                    assert!(extent(lo + 1) > extent(lo), "{w}x{h} {dock:?}");
-                    assert!(extent(hi) > extent(hi - 1), "{w}x{h} {dock:?}");
-                }
-            }
-        }
+        assert_eq!(state.detail.dock().1, dock::MIN_COLS + 4);
+        state
+            .detail
+            .set_dock(DockPosition::Right, 200 - dock::TABLE_MIN.0);
+        adjust(&mut state, Item::DockSize, 1);
+        assert_eq!(state.detail.dock().1, 200 - dock::TABLE_MIN.0);
     }
 
     #[test]
@@ -967,7 +884,7 @@ mod tests {
         render(&mut state, 100, 40);
         select(&mut state, Item::Dock);
         key(&mut state, KeyCode::Right);
-        assert_eq!(state.settings.dock, DockPosition::Right);
+        assert_eq!(state.detail.dock(), (DockPosition::Right, 56));
         select(&mut state, Item::Preset);
         key(&mut state, KeyCode::Right);
         assert_eq!(state.settings.preset, Preset::Cpu);
