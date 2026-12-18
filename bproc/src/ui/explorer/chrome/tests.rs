@@ -415,8 +415,9 @@ fn toolbar_shows_screens_presets_and_chips() {
     let mut state = fixture(8);
     state.paused = true;
     state.table.toggle_mark(ProcessKey::new(200, 1000));
-    let (buffer, hits) = render(&state, 160, 1, draw_toolbar);
-    let text = row_text(&buffer, 0, 160);
+    // Wide enough for every full label, the Admin chip included.
+    let (buffer, hits) = render(&state, 180, 1, draw_toolbar);
+    let text = row_text(&buffer, 0, 180);
     for needle in [
         "Processes",
         "Events",
