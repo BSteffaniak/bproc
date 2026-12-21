@@ -35,9 +35,17 @@ use crate::procs::store::ProcessStore;
 use crate::procs::watch::{EventKind, EventLog, ProcEvent, WatchAction, WatchEngine};
 use crate::procs::{ProcSnapshot, ProcessKey};
 use actions::Action;
+use bmux_tui::component::{Component, Constraints, EventCx, LayoutCx, LayoutNode};
+use bmux_tui::event::EventOutcome;
 use bmux_tui::event::{Event, MouseButton, MouseEvent, MouseEventKind};
 use bmux_tui::geometry::{Point, Rect};
+use bmux_tui::paint::LocalRect;
 use bmux_tui::paint::PaintCx;
+use bmux_tui_components::panel_layout::{
+    Arrangement, PanelCommand, PanelContent, PanelEvent, PanelFeatures, PanelKeymap,
+    PanelLayoutComponent,
+};
+use dock::Pane;
 use hits::{Hit, HitMap, Screen};
 use paint::Frame;
 use std::collections::HashSet;
@@ -96,6 +104,9 @@ pub struct Pointer {
     /// Last left press, for double-click detection.
     pub last_click: Option<(Instant, Point, Hit)>,
     pub drag: Option<Drag>,
+    /// The left button went down on panel chrome (a title, border or
+    /// divider): the panel layout owns the gesture until it is released.
+    pub panel_press: bool,
 }
 
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -149,6 +160,9 @@ pub struct ExplorerState {
     /// Pending escalation checks: (deadline, keys) after a terminating signal.
     pub escalations: Vec<(Instant, Vec<ProcessKey>)>,
     pub last_area: Rect,
+    /// The panel layout's resolved tree and area at the last paint, for
+    /// routing pointer and keys to it.
+    panel_node: Option<(LayoutNode, Rect)>,
 }
 
 impl Default for ExplorerState {
@@ -186,6 +200,7 @@ impl ExplorerState {
             alerting: HashSet::new(),
             escalations: Vec::new(),
             last_area: Rect::default(),
+            panel_node: None,
             settings,
         };
         state.detail.restore_layout(state.settings.panels.as_ref());
@@ -339,6 +354,7 @@ impl ExplorerState {
 
     pub fn draw(&mut self, cx: &mut PaintCx<'_, '_>, area: Rect, env: &DrawEnv<'_>) {
         self.last_area = area;
+        self.sync_panels();
         self.table.refresh(
             &self.store,
             &self.settings,
@@ -362,18 +378,30 @@ impl ExplorerState {
             }
             chrome::draw_toolbar(&mut frame, layout.toolbar, self);
             search::draw(&mut frame, layout.search, self);
+            self.panel_node = None;
             match self.screen {
                 Screen::Processes => {
-                    if self.detail.is_full() {
-                        detail_panel::draw(&mut frame, layout.main, self);
-                    } else {
+                    let node = paint_panels(&mut frame, self, layout.panels);
+                    self.panel_node = Some((node, layout.panels));
+                    if !layout.table.is_empty() {
                         table::draw(&mut frame, layout.table, self);
-                        if layout.dock.width > 0 && layout.dock.height > 0 {
-                            detail_panel::draw(&mut frame, layout.dock, self);
-                        }
-                        if layout.assistant.width > 0 && layout.assistant.height > 0 {
-                            assistant::draw(&mut frame, layout.assistant, self);
-                        }
+                    }
+                    if !layout.dock.is_empty() {
+                        detail_panel::draw(&mut frame, layout.dock, self);
+                    }
+                    if !layout.assistant.is_empty() {
+                        assistant::draw_body(&mut frame, layout.assistant, self);
+                    }
+                    // Where a dragged panel would go, over the bodies too.
+                    let preview = self.detail.panels.borrow().drop_preview();
+                    if let Some(preview) = preview {
+                        let at = Rect::new(
+                            layout.panels.x + preview.x,
+                            layout.panels.y + preview.y,
+                            preview.width,
+                            preview.height,
+                        );
+                        frame.cx.restyle(paint::lr(at), panel_chrome().drop);
                     }
                 }
                 Screen::Events => screens::draw_events(&mut frame, layout.main, self),
@@ -422,46 +450,23 @@ impl ExplorerState {
         let main = Rect::new(area.x, y, area.width, main_h);
         let fkeys = Rect::new(area.x, y + main_h, area.width, u16::from(bottom_h > 0));
         let status = Rect::new(area.x, y + main_h + 1, area.width, u16::from(bottom_h > 1));
-        // The docked assistant sits beside everything else on Processes: on
-        // the right when there is room, else along the bottom.
-        let (work, assistant) = if self.assistant.docked
-            && self.screen == Screen::Processes
-            && !self.detail.is_full()
-        {
-            if main.width >= 90 {
-                let w = (main.width * 2 / 5).clamp(36, 90);
-                (
-                    Rect::new(main.x, main.y, main.width - w, main.height),
-                    Rect::new(main.x + main.width - w, main.y, w, main.height),
-                )
-            } else {
-                let h = (main.height / 2).max(6).min(main.height);
-                (
-                    Rect::new(main.x, main.y, main.width, main.height - h),
-                    Rect::new(main.x, main.y + main.height - h, main.width, h),
-                )
-            }
+        // The table, the inspector and the docked assistant: the panel
+        // layout's bodies (empty when hidden or minimized).
+        let (table, dock, assistant) = if self.screen == Screen::Processes {
+            let arrangement = self.detail.panels.borrow().arrange(main);
+            (
+                body_of(&arrangement, Pane::Table),
+                body_of(&arrangement, Pane::Inspector),
+                body_of(&arrangement, Pane::Assistant),
+            )
         } else {
-            (main, Rect::new(main.x, main.y + main.height, main.width, 0))
-        };
-        let main_full = main;
-        let main = work;
-        let (table, dock) = if self.detail.is_docked() && self.screen == Screen::Processes {
-            let arrangement = self.detail.panels.arrange(main);
-            let rect = |pane| {
-                arrangement
-                    .panel(&pane)
-                    .map_or_else(Rect::default, |p| p.rect)
-            };
-            (rect(dock::Pane::Table), rect(dock::Pane::Inspector))
-        } else {
-            (main, Rect::new(main.x, main.y + main.height, main.width, 0))
+            (main, Rect::default(), Rect::default())
         };
         Layout {
             header,
             toolbar,
             search,
-            main: main_full,
+            main,
             panels: main,
             table,
             dock,
@@ -508,7 +513,9 @@ impl ExplorerState {
             }
             return Outcome::Consumed;
         }
+        self.sync_panels();
         match event {
+            Event::Mouse(mouse) if self.route_panels(mouse) => Outcome::Consumed,
             Event::Mouse(mouse) => self.handle_mouse(mouse),
             Event::Key(key)
                 if self.assistant_focused()
@@ -519,6 +526,12 @@ impl ExplorerState {
             Event::Paste(text) if self.assistant_focused() => assistant::paste(self, text),
             Event::Key(key) => {
                 if self.search.focused && search::handle_key(self, key) == Outcome::Consumed {
+                    return Outcome::Consumed;
+                }
+                if self.screen == Screen::Processes
+                    && !self.search.focused
+                    && self.panel_event(event) != EventOutcome::Ignored
+                {
                     return Outcome::Consumed;
                 }
                 let consumed = match self.screen {
@@ -598,10 +611,7 @@ impl ExplorerState {
             } else {
                 Some((now, mouse.position, hit.clone()))
             };
-            if matches!(
-                hit,
-                Hit::HeaderEdge { .. } | Hit::DetailSplitter | Hit::TableScrollbar
-            ) {
+            if matches!(hit, Hit::HeaderEdge { .. } | Hit::TableScrollbar) {
                 self.pointer.drag = Some(Drag {
                     hit: hit.clone(),
                     origin: mouse.position,
@@ -643,9 +653,6 @@ impl ExplorerState {
             Hit::Toast { .. } | Hit::ToastAction { .. } => toasts::handle_mouse(self, &click),
             Hit::DetailTab(_)
             | Hit::DetailAction(_)
-            | Hit::DetailClose
-            | Hit::DetailDockToggle
-            | Hit::DetailSplitter
             | Hit::DetailBody
             | Hit::DetailRow { .. }
             | Hit::ProcessLink { .. } => detail_panel::handle_mouse(self, &click),
@@ -667,7 +674,6 @@ impl ExplorerState {
     fn route_drag(&mut self, drag: &Drag, mouse: &MouseEvent) -> Outcome {
         match drag.hit {
             Hit::HeaderEdge { .. } => table::handle_drag(self, drag, mouse),
-            Hit::DetailSplitter => detail_panel::handle_drag(self, drag, mouse),
             // The track is one column wide: keep scrolling by the pointer's
             // row wherever it drifts horizontally until the button is released.
             Hit::TableScrollbar => {
@@ -921,18 +927,18 @@ impl ExplorerState {
             Action::Quit => self.request(UiRequest::Quit),
             Action::Details => {
                 if let Some(key) = selected {
-                    if self.detail.key() == Some(key) && self.detail.is_open() {
+                    if self.detail.key() == Some(key) && self.detail.is_minimized() {
+                        self.open_detail(key, false);
+                    } else if self.detail.key() == Some(key) && self.detail.is_open() {
                         self.detail.set_full(!self.detail.is_full());
                     } else {
-                        self.detail.open(key, false);
-                        self.request(UiRequest::LoadDetail(key));
+                        self.open_detail(key, false);
                     }
                 }
             }
             Action::FullDetails => {
                 if let Some(key) = selected {
-                    self.detail.open(key, true);
-                    self.request(UiRequest::LoadDetail(key));
+                    self.open_detail(key, true);
                 }
             }
             Action::CloseDetails => {
@@ -1149,18 +1155,178 @@ impl ExplorerState {
         visible
     }
 
-    /// Lay out the table and the details panel where the last frame did,
-    /// for resizing.
-    pub fn arrange_panels(
-        &mut self,
-    ) -> &bmux_tui_components::panel_layout::Arrangement<dock::Pane> {
+    /// Open the inspector on `key` (full screen with `full`), asked for by
+    /// the user: a minimized inspector is restored, and where the layout has
+    /// no room to show it beside the table it opens full screen.
+    pub fn open_detail(&mut self, key: ProcessKey, full: bool) {
+        self.detail.open(key, full);
+        self.request(UiRequest::LoadDetail(key));
+        if full {
+            return;
+        }
+        self.sync_panels();
         let area = self.layout(self.last_area).panels;
-        self.detail.panels.arrange_in(area)
+        let panels = self.detail.panels.get_mut();
+        let _ = panels.set_minimized(&Pane::Inspector, false);
+        let hidden = !area.is_empty() && !panels.arrange(area).shows(&Pane::Inspector);
+        panels.drain_events();
+        if hidden {
+            self.detail.set_full(true);
+        }
+    }
+
+    /// Tell the panel layout what bproc shows: which panels it has, whether
+    /// the inspector is full screen (maximized), and whether the assistant
+    /// has the keyboard.
+    pub fn sync_panels(&mut self) {
+        let open = self.detail.is_open();
+        let full = self.detail.is_full();
+        let docked = self.assistant.docked;
+        let assistant = docked && self.assistant.focused;
+        let panels = self.detail.panels.get_mut();
+        panels.set_present(&Pane::Inspector, open);
+        panels.set_present(&Pane::Assistant, docked);
+        let maximized = panels.maximized() == Some(&Pane::Inspector);
+        if full && !maximized {
+            let _ = panels.set_maximized(Some(&Pane::Inspector));
+        } else if !full && maximized {
+            let _ = panels.set_maximized(None);
+        }
+        if assistant {
+            let _ = panels.focus(&Pane::Assistant);
+        } else if panels.focused() == Some(&Pane::Assistant) || panels.focused().is_none() {
+            let _ = panels.focus(&Pane::Table);
+        }
+        let changed = panels.drain_events().iter().any(PanelEvent::changes_layout);
+        if changed {
+            self.save_panels();
+        }
+    }
+
+    /// The panel layout component as last painted, with each panel's title.
+    fn panel_component(&self) -> PanelLayoutComponent<'_, Pane> {
+        PanelLayoutComponent::new("bproc.panels", &self.detail.panels)
+            .features(PanelFeatures::all())
+            .chrome(panel_chrome())
+            // Esc is bproc's: it leaves the full-screen inspector itself.
+            .keymap(PanelKeymap::default().unbind(PanelCommand::RestoreMaximized))
+            .contents(|key| match key {
+                Pane::Table => PanelContent::new(table::title(self), blank())
+                    .right_title(table::right_title(self)),
+                Pane::Inspector => PanelContent::new(detail_panel::title(self), blank()),
+                Pane::Assistant => PanelContent::new(assistant::title(self), blank()),
+            })
+    }
+
+    /// Route `event` to the panel layout (pointer on its chrome, its keys),
+    /// then act on what it changed.
+    fn panel_event(&mut self, event: &Event) -> EventOutcome {
+        let Some((node, area)) = self.panel_node.clone() else {
+            return EventOutcome::Ignored;
+        };
+        let outcome = {
+            let component = self.panel_component();
+            let mut cx = EventCx::with_clip(&node, area);
+            cx.with_transform(0, 0, i32::from(area.x), i64::from(area.y), area, |cx| {
+                component.event(event, &node, cx)
+            })
+        };
+        self.panel_events();
+        outcome
+    }
+
+    /// Whether `point` is on the panels' chrome: inside the panel area but
+    /// not inside a panel's body.
+    fn on_panel_chrome(&self, point: Point) -> bool {
+        let layout = self.layout(self.last_area);
+        layout.panels.contains(point)
+            && ![layout.table, layout.dock, layout.assistant]
+                .iter()
+                .any(|body| body.contains(point))
+    }
+
+    /// Give a pointer event to the panel layout. Returns whether the layout
+    /// owns it (a press, drag or release on its chrome, or a gesture it is
+    /// running); bodies keep their own pointer handling.
+    fn route_panels(&mut self, mouse: &MouseEvent) -> bool {
+        if self.screen != Screen::Processes
+            || self.panel_node.is_none()
+            || self.pointer.drag.is_some()
+        {
+            return false;
+        }
+        let gesture = |state: &Self| {
+            let panels = state.detail.panels.borrow();
+            panels.dragging().is_some() || panels.divider_dragging().is_some()
+        };
+        let before = gesture(self);
+        let on_chrome = self.on_panel_chrome(mouse.position);
+        self.panel_event(&Event::Mouse(*mouse));
+        let after = gesture(self);
+        let held = self.pointer.panel_press;
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => self.pointer.panel_press = on_chrome,
+            MouseEventKind::Up(_) => self.pointer.panel_press = false,
+            _ => {}
+        }
+        let owned = before
+            || after
+            || (held && matches!(mouse.kind, MouseEventKind::Drag(_) | MouseEventKind::Up(_)))
+            || (on_chrome && !matches!(mouse.kind, MouseEventKind::Move));
+        if owned && matches!(mouse.kind, MouseEventKind::Down(_)) {
+            self.search.focused = false;
+        }
+        owned
+    }
+
+    /// Act on what the panel layout changed: closing the inspector closes its
+    /// process, closing the assistant undocks it, maximizing the inspector is
+    /// its full screen, focus is the assistant's keyboard; then save.
+    pub fn panel_events(&mut self) {
+        let events = self.detail.panels.get_mut().drain_events();
+        let mut changed = false;
+        for event in events {
+            changed |= event.changes_layout();
+            match event {
+                PanelEvent::CloseRequested(Pane::Inspector) => self.detail.close(),
+                PanelEvent::CloseRequested(Pane::Assistant) => {
+                    self.assistant.docked = false;
+                    self.assistant.focused = false;
+                }
+                PanelEvent::Maximized(maximized) => {
+                    let full = maximized == Some(Pane::Inspector);
+                    if self.detail.is_open() && self.detail.is_full() != full {
+                        self.detail.set_full(full);
+                        if !full && let Some(key) = self.detail.key() {
+                            self.select_visible(key);
+                        }
+                    }
+                }
+                PanelEvent::Focused(focus) => {
+                    self.assistant.focused =
+                        self.assistant.docked && focus == Some(Pane::Assistant);
+                }
+                _ => {}
+            }
+        }
+        // Bproc's own reactions (closing, undocking) must reach the layout
+        // before it is next drawn or asked.
+        self.sync_panels();
+        if changed {
+            self.save_panels();
+        }
+    }
+
+    /// Lay out the panels where the last frame did.
+    #[cfg(test)]
+    pub fn arrange_panels(&mut self) -> &Arrangement<Pane> {
+        let area = self.layout(self.last_area).panels;
+        self.detail.panels.get_mut().arrange_in(area)
     }
 
     /// Save the panel layout if it changed.
     pub fn save_panels(&mut self) {
-        self.detail.panels.drain_events();
+        self.detail.panels.get_mut().drain_events();
         let saved = self.detail.saved_layout();
         let current = self
             .settings
@@ -1175,7 +1341,8 @@ impl ExplorerState {
         }
     }
 
-    /// Dock the details panel on the other side, keeping its size.
+    /// Dock the details panel on the other side (below or beside the
+    /// table), keeping its size.
     pub fn toggle_dock(&mut self) {
         let (from, cells) = self.detail.dock();
         let to = match from {
@@ -1183,6 +1350,7 @@ impl ExplorerState {
             DockPosition::Right => DockPosition::Bottom,
         };
         self.detail.set_dock(to, dock::convert(cells, from, to));
+        self.sync_panels();
         self.save_panels();
     }
 
@@ -1190,12 +1358,14 @@ impl ExplorerState {
     /// Returns whether it changed (at a limit the layout refuses).
     pub fn resize_dock(&mut self, steps: i32) -> bool {
         let delta = steps * i32::from(dock::step(self.detail.dock().0));
-        self.arrange_panels();
-        let resized = self
-            .detail
-            .panels
-            .resize(&dock::Pane::Inspector, None, delta)
-            .is_ok();
+        let area = self.layout(self.last_area).panels;
+        let panels = self.detail.panels.get_mut();
+        // Sizing needs the panel shown, even with no process open.
+        let present = panels.is_present(&Pane::Inspector);
+        panels.set_present(&Pane::Inspector, true);
+        panels.arrange_in(area);
+        let resized = panels.resize(&Pane::Inspector, None, delta).is_ok();
+        panels.set_present(&Pane::Inspector, present);
         if resized {
             self.save_panels();
         }
@@ -1232,6 +1402,55 @@ fn inspector_key(key: &bmux_keyboard::KeyStroke) -> bmux_keyboard::KeyStroke {
 /// force kill?" check. SIGHUP usually reloads a daemon, so it never escalates.
 pub fn escalates(signal: Signal) -> bool {
     matches!(signal, Signal::Term | Signal::Int | Signal::Quit)
+}
+
+/// A panel body bproc paints itself, after the panel layout's chrome.
+fn blank() -> bmux_tui::composition::Stack<'static> {
+    bmux_tui::composition::Stack::new()
+}
+
+/// The panel layout's look: bproc's cyan focus, rounded borders.
+fn panel_chrome() -> bmux_tui_components::panel_layout::PanelChrome {
+    use bmux_tui::style::{Color, Modifier, Style};
+    let mut chrome = bmux_tui_components::panel_layout::PanelChrome::default();
+    chrome.pane.border = paint::theme::dim();
+    chrome.pane.focused_border = paint::theme::panel_border();
+    chrome.pane.focused_title = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
+    chrome.drop = Style::new().bg(Color::Rgb(30, 60, 90));
+    chrome
+}
+
+/// Paint the panel layout's chrome over `area`, returning its resolved tree.
+fn paint_panels(frame: &mut Frame<'_, '_, '_>, state: &ExplorerState, area: Rect) -> LayoutNode {
+    let component = state.panel_component();
+    let node = component.layout(Constraints::tight(area.size()), &mut LayoutCx::new());
+    if !area.is_empty() {
+        frame.cx.with_child(
+            i32::from(area.x),
+            i64::from(area.y),
+            LocalRect::new(0, 0, area.width, area.height),
+            |cx| component.paint(&node, cx),
+        );
+    }
+    node
+}
+
+/// Where `pane`'s body is in `arrangement`: inside its border, the whole
+/// panel when drawn bare, nothing when hidden or minimized.
+fn body_of(arrangement: &Arrangement<Pane>, pane: Pane) -> Rect {
+    match arrangement.panels.iter().find(|placed| placed.key == pane) {
+        Some(placed) if !placed.shape.minimized() => {
+            let r = placed.rect;
+            if arrangement.bare {
+                r
+            } else if r.width > 2 && r.height > 2 {
+                Rect::new(r.x + 1, r.y + 1, r.width - 2, r.height - 2)
+            } else {
+                Rect::default()
+            }
+        }
+        _ => Rect::default(),
+    }
 }
 
 /// A mouse event resolved against the committed hit map.
@@ -1614,10 +1833,10 @@ pub struct Layout {
     pub header: Rect,
     pub toolbar: Rect,
     pub search: Rect,
-    /// The docked assistant panel (zero-sized when not shown).
+    /// The docked assistant's body (empty when not shown).
     pub assistant: Rect,
     pub main: Rect,
-    /// Where the table and the docked details panel are laid out.
+    /// Where the panel layout (table, inspector, docked assistant) is drawn.
     pub panels: Rect,
     pub table: Rect,
     pub dock: Rect,

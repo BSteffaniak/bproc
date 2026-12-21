@@ -104,7 +104,9 @@ impl Item {
             Self::HideKernelThreads => "Hide Linux kernel threads (kthreadd children).",
             Self::OnlyMine => "Show only processes owned by you.",
             Self::NetActiveOnly => "Show only processes with network traffic.",
-            Self::Dock => "Where the details panel docks: below or beside the table.",
+            Self::Dock => {
+                "Dock the details panel below or beside the table (or drag its title anywhere; Ctrl+W R resets the layout)."
+            }
             Self::DockSize => "Height (bottom dock) or width (right dock) of the details panel.",
             Self::Preset => "Column preset shown at startup and selected now.",
             Self::Columns => "Pick and reorder the columns of the current preset.",

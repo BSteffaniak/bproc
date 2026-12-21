@@ -83,7 +83,8 @@ sudo ./target/release/bproc       # same, with administrator rights from the sta
 - **Headers.** Click to sort, drag a header edge to resize, double-click an edge to reset its width, right-click to choose columns.
 - **Meters, presets and filter chips.** Click to switch.
 - **F-key bar.** Click any key.
-- **Detail panel.** Drag the splitter to resize it. Click tabs, buttons and process links.
+- **Panels.** The table, the inspector and the docked assistant are panels: drag a divider to resize, drag a title to dock the panel beside another, along an edge or behind another's tabs, double-click a title to maximize, and use its title-row controls to minimize, maximize or close. `Ctrl+W` then `h`/`j`/`k`/`l` focuses, `H`/`J`/`K`/`L` moves, `<`/`>`/`-`/`+` resizes, `z` maximizes, `m` minimizes, `c` closes and `R` resets the layout. Narrow terminals move the inspector under the table and the assistant under everything, and a tiny one shows the table alone. The arrangement is saved.
+- **Detail panel.** Click tabs, buttons and process links.
 - **Wheel and scrollbar.** Scroll anywhere. Drag the scrollbar.
 
 Hovering over the table briefly holds the row order so rows do not move under the pointer (Settings → Hover freeze).
@@ -170,7 +171,7 @@ To see what bproc loaded: `sudo pfctl -a com.apple/bproc -s dummynet` and `sudo 
 
 Settings are stored in `throttles.json` under the platform config directory: `~/.config/bproc` on Linux, `~/Library/Application Support/bproc` on macOS, and `%APPDATA%\bproc` on Windows. Besides saved throttles and backend preferences, the file holds:
 
-- `explorer`: preset, per-preset columns, column widths, sort, tree view, refresh interval, quick filters, dock position and size, meters, heat colors, hover freeze, signal confirmation and the force-kill delay.
+- `explorer`: preset, per-preset columns, column widths, sort, tree view, refresh interval, quick filters, the panel layout, meters, heat colors, hover freeze, signal confirmation and the force-kill delay.
 - `watch_rules`: alert rules.
 - `filtered_interfaces` and `traffic_view_mode`: the network views.
 - `assistant`: `enabled`, `runtime` (`auto`, `embedded`, `installed`), `bcode` (path to an installed bcode; `BCODE_BIN` wins), `allow_root` (default `true`; applies only when bproc itself runs as root without an invoking user, since under `sudo` the assistant runs as you; a warning banner is shown), `shell` (also give the assistant bcode's shell, default `false`), `confirm_destructive` (`bcode`, or `bcode_and_bproc` to ask again in bproc), `share_cmdline` (`redacted` by default, `always`, or `never`), and `model` (`provider/model`; bcode's default when unset).

@@ -56,9 +56,6 @@ impl BLine {
         self.hit = Some(hit);
         self
     }
-    pub fn text(&self) -> String {
-        self.segs.iter().map(|s| s.text.as_str()).collect()
-    }
 }
 
 /// Join adjacent hitless segments that share a style.

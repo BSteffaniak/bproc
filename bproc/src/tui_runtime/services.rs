@@ -34,7 +34,7 @@ pub(super) enum Effect {
     },
     /// Persist explorer preferences and watch rules.
     Explorer {
-        settings: crate::config::ExplorerSettings,
+        settings: Box<crate::config::ExplorerSettings>,
         rules: Vec<crate::procs::watch::WatchRule>,
     },
     Refresh,
@@ -552,7 +552,7 @@ impl Owner {
                     Ok(None)
                 }
                 Effect::Explorer { settings, rules } => {
-                    self.config.explorer = settings;
+                    self.config.explorer = *settings;
                     self.config.watch_rules = rules;
                     self.persist()?;
                     Ok(None)

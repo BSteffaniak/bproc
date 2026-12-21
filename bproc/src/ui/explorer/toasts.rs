@@ -366,9 +366,6 @@ fn forward_wheel(state: &mut ExplorerState, mouse: &MouseEvent) -> Outcome {
         | Hit::TableScrollbar => super::table::handle_mouse(state, &click),
         Hit::DetailTab(_)
         | Hit::DetailAction(_)
-        | Hit::DetailClose
-        | Hit::DetailDockToggle
-        | Hit::DetailSplitter
         | Hit::DetailBody
         | Hit::DetailRow { .. }
         | Hit::ProcessLink { .. } => super::detail_panel::handle_mouse(state, &click),

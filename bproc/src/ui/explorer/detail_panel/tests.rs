@@ -8,9 +8,10 @@ use crate::procs::model::{
 use crate::procs::store::ProcessStore;
 use crate::procs::watch::{EventKind, ProcEvent};
 use crate::ui::explorer::LegacyRequest;
+use crate::ui::explorer::dock::Pane;
 use crate::ui::explorer::hits::HitMap;
 use bmux_tui::buffer::Buffer;
-use bmux_tui::event::Event;
+use bmux_tui::event::{Event, MouseButton, MouseEvent, MouseEventKind};
 use bmux_tui::geometry::Point;
 use bmux_tui::paint::PaintCx;
 use std::collections::HashMap;
@@ -161,17 +162,6 @@ fn render(state: &mut ExplorerState, area: Rect, w: u16, h: u16) -> Buffer {
     buffer
 }
 
-/// Render where the explorer layout would place the panel.
-fn render_laid_out(state: &mut ExplorerState, w: u16, h: u16) -> (Buffer, Rect) {
-    let layout = state.layout(Rect::new(0, 0, w, h));
-    let area = if state.detail.is_full() {
-        layout.main
-    } else {
-        layout.dock
-    };
-    (render(state, area, w, h), area)
-}
-
 fn row_text(buffer: &Buffer, y: u16) -> String {
     let area = buffer.area();
     (area.x..area.x + area.width)
@@ -217,13 +207,14 @@ fn key(state: &mut ExplorerState, code: KeyCode) -> Outcome {
 }
 
 #[test]
-fn docked_panel_shows_title_crumbs_tabs_and_actions() {
+fn docked_panel_shows_crumbs_tabs_and_actions() {
     let mut state = fixture();
-    let area = Rect::new(0, 20, 120, 16);
-    let buffer = render(&mut state, area, 120, 40);
-    let title = row_text(&buffer, 20);
+    // The title row is the pane's (see the layout tests): the body starts
+    // with the breadcrumbs.
+    let title = title(&state).plain_text();
     assert!(title.contains("bproc · PID 300 · me · running"), "{title}");
-    assert!(title.contains("[⤢]") && title.contains("[✕]"), "{title}");
+    let area = Rect::new(0, 21, 120, 15);
+    let buffer = render(&mut state, area, 120, 40);
     let crumbs = row_text(&buffer, 21);
     assert!(crumbs.contains("launchd › zsh › cargo › bproc"), "{crumbs}");
     let tabs = row_text(&buffer, 22);
@@ -251,14 +242,6 @@ fn docked_panel_shows_title_crumbs_tabs_and_actions() {
     }
 
     // Hit regions cover exactly what is painted.
-    let close = rect(&state, Hit::DetailClose);
-    assert_eq!((close.y, close.width), (20, 3));
-    assert!(row_text(&buffer, 20)[..].contains("[✕]"));
-    assert_eq!(close.x + close.width, 119);
-    let toggle = rect(&state, Hit::DetailDockToggle);
-    assert_eq!(toggle.x + toggle.width + 1, close.x);
-    let splitter = rect(&state, Hit::DetailSplitter);
-    assert_eq!(splitter, Rect::new(0, 20, 120, 1));
     let launchd = rect(&state, Hit::ProcessLink { key: k(1) });
     assert_eq!(launchd.y, 21);
     assert_eq!(launchd.width, 7);
@@ -439,7 +422,7 @@ fn overview_uses_two_columns_when_wide_and_stacks_when_narrow() {
 }
 
 #[test]
-fn clicking_tabs_close_and_dock_toggle() {
+fn clicking_and_scrolling_tabs() {
     let mut state = fixture();
     render(&mut state, Rect::new(0, 10, 120, 16), 120, 30);
     let files = rect(&state, Hit::DetailTab(Tab::Files.index()));
@@ -454,20 +437,117 @@ fn clicking_tabs_close_and_dock_toggle() {
         Point::new(at.x, at.y),
     );
     assert_eq!(state.detail.tab(), Tab::Network);
+}
 
-    render(&mut state, Rect::new(0, 10, 120, 16), 120, 30);
-    click_hit(&mut state, Hit::DetailDockToggle);
+/// Draw the whole explorer on a `w`×`h` screen and commit its hits.
+fn render_explorer(state: &mut ExplorerState, w: u16, h: u16) -> Buffer {
+    let screen = Rect::new(0, 0, w, h);
+    let mut buffer = Buffer::empty(screen);
+    {
+        let mut tf = bmux_tui::frame::Frame::new(&mut buffer);
+        let mut cx = PaintCx::new(&mut tf);
+        state.draw(&mut cx, screen, &super::super::DrawEnv::default());
+    }
+    state.commit();
+    buffer
+}
+
+/// Where `pane` is drawn now, chrome included.
+fn pane_rect(state: &mut ExplorerState, pane: Pane) -> Rect {
+    state
+        .arrange_panels()
+        .panel(&pane)
+        .map(|p| p.rect)
+        .unwrap_or_else(|| panic!("{pane:?} not shown"))
+}
+
+/// The column of `glyph` on row `y`.
+fn glyph_x(buffer: &Buffer, y: u16, glyph: &str) -> u16 {
+    let area = buffer.area();
+    (area.x..area.x + area.width)
+        .find(|x| {
+            buffer
+                .get(Point::new(*x, y))
+                .is_some_and(|c| c.symbol == glyph)
+        })
+        .unwrap_or_else(|| panic!("no {glyph} in {}", row_text(buffer, y)))
+}
+
+fn drag(state: &mut ExplorerState, from: Point, to: Point) {
+    state.pointer.last_click = None;
+    mouse(state, MouseEventKind::Down(MouseButton::Left), from);
+    let mid = Point::new((from.x + to.x) / 2, (from.y + to.y) / 2);
+    mouse(state, MouseEventKind::Drag(MouseButton::Left), mid);
+    mouse(state, MouseEventKind::Drag(MouseButton::Left), to);
+    mouse(state, MouseEventKind::Up(MouseButton::Left), to);
+}
+
+#[test]
+fn the_inspector_is_a_panel_with_title_and_window_controls() {
+    let mut state = fixture();
+    let buffer = render_explorer(&mut state, 120, 40);
+    let inspector = pane_rect(&mut state, Pane::Inspector);
+    let title = row_text(&buffer, inspector.y);
+    assert!(title.contains("bproc · PID 300 · me · running"), "{title}");
+    // Its breadcrumbs are the first row inside the border.
+    let crumbs = row_text(&buffer, inspector.y + 1);
+    assert!(crumbs.contains("launchd › zsh › cargo › bproc"), "{crumbs}");
+
+    // Hovering shows the controls; double-clicking the title is full screen.
+    let at = Point::new(inspector.x + 4, inspector.y);
+    mouse(&mut state, MouseEventKind::Move, at);
+    let buffer = render_explorer(&mut state, 120, 40);
+    assert!(row_text(&buffer, inspector.y).contains('×'));
+    click(&mut state, Rect::new(at.x, at.y, 1, 1));
+    mouse(&mut state, MouseEventKind::Up(MouseButton::Left), at);
+    mouse(&mut state, MouseEventKind::Down(MouseButton::Left), at);
+    mouse(&mut state, MouseEventKind::Up(MouseButton::Left), at);
     assert!(state.detail.is_full());
-    let (buffer, area) = render_laid_out(&mut state, 120, 30);
-    assert!(all_text(&buffer).contains("[⤡]"));
-    assert!(state.hits.rect_of(|h| *h == Hit::DetailSplitter).is_none());
-    assert_eq!(rect(&state, Hit::DetailClose).y, area.y);
-
-    click_hit(&mut state, Hit::DetailDockToggle);
+    let buffer = render_explorer(&mut state, 120, 40);
+    let full = pane_rect(&mut state, Pane::Inspector);
+    assert!(full.height > inspector.height);
+    // Esc leaves full screen as before.
+    state.handle_event(&Event::Key(KeyStroke::simple(KeyCode::Escape)));
     assert!(state.detail.is_docked());
-    render(&mut state, Rect::new(0, 10, 120, 16), 120, 30);
-    click_hit(&mut state, Hit::DetailClose);
+    drop(buffer);
+
+    // Minimize, then the restore control brings it back.
+    let buffer = render_explorer(&mut state, 120, 40);
+    let inspector = pane_rect(&mut state, Pane::Inspector);
+    mouse(
+        &mut state,
+        MouseEventKind::Move,
+        Point::new(inspector.x + 4, inspector.y),
+    );
+    let buffer2 = render_explorer(&mut state, 120, 40);
+    drop(buffer);
+    let x = glyph_x(&buffer2, inspector.y, "▾");
+    click(&mut state, Rect::new(x, inspector.y, 1, 1));
+    assert!(state.detail.is_minimized());
+    let buffer = render_explorer(&mut state, 120, 40);
+    let strip = pane_rect(&mut state, Pane::Inspector);
+    assert_eq!(strip.height, 1, "a minimized bottom dock is its title row");
+    let x = glyph_x(&buffer, strip.y, "▸");
+    click(&mut state, Rect::new(x, strip.y, 1, 1));
+    assert!(!state.detail.is_minimized());
+
+    // Closing it closes the process it shows.
+    render_explorer(&mut state, 120, 40);
+    let inspector = pane_rect(&mut state, Pane::Inspector);
+    mouse(
+        &mut state,
+        MouseEventKind::Move,
+        Point::new(inspector.x + 4, inspector.y),
+    );
+    let buffer = render_explorer(&mut state, 120, 40);
+    let x = glyph_x(&buffer, inspector.y, "×");
+    click(&mut state, Rect::new(x, inspector.y, 1, 1));
     assert!(!state.detail.is_open());
+    render_explorer(&mut state, 120, 40);
+    assert!(!state.arrange_panels().shows(&Pane::Inspector));
+    // Enter opens it again.
+    state.handle_event(&Event::Key(KeyStroke::simple(KeyCode::Enter)));
+    assert!(state.detail.is_docked());
 }
 
 #[test]
@@ -598,81 +678,92 @@ fn exited_process_shows_banner_and_disables_actions() {
 }
 
 #[test]
-fn bottom_splitter_drag_resizes_and_saves() {
+fn dragging_the_divider_resizes_and_saves() {
     let mut state = fixture();
     state.detail.set_dock(DockPosition::Bottom, 14);
-    let (_, area) = render_laid_out(&mut state, 120, 50);
+    render_explorer(&mut state, 120, 50);
     state.take_requests();
-    let grip = rect(&state, Hit::DetailSplitter);
-    assert_eq!(grip.y, area.y);
-    let start = Point::new(grip.x + 2, grip.y);
-    mouse(&mut state, MouseEventKind::Down(MouseButton::Left), start);
-    mouse(
-        &mut state,
-        MouseEventKind::Drag(MouseButton::Left),
-        Point::new(start.x, start.y - 3),
-    );
-    assert_eq!(state.detail.dock().1, area.height + 3);
-    mouse(
-        &mut state,
-        MouseEventKind::Up(MouseButton::Left),
-        Point::new(start.x, start.y - 3),
-    );
+    let divider = state.arrange_panels().dividers[0].rect;
+    let start = Point::new(divider.x + 10, divider.y);
+    drag(&mut state, start, Point::new(start.x, start.y - 3));
+    assert_eq!(state.detail.dock().1, 17);
     assert_eq!(state.take_requests(), vec![UiRequest::SaveSettings]);
 
     // Dragging far beyond the edges clamps.
-    render_laid_out(&mut state, 120, 50);
-    let grip = rect(&state, Hit::DetailSplitter);
-    mouse(
+    render_explorer(&mut state, 120, 50);
+    let divider = state.arrange_panels().dividers[0].rect;
+    drag(
         &mut state,
-        MouseEventKind::Down(MouseButton::Left),
-        Point::new(grip.x + 2, grip.y),
+        Point::new(divider.x + 10, divider.y),
+        Point::new(divider.x + 10, 49),
     );
-    mouse(
-        &mut state,
-        MouseEventKind::Drag(MouseButton::Left),
-        Point::new(grip.x + 2, 49),
-    );
-    assert_eq!(state.detail.dock().1, 6);
+    assert_eq!(state.detail.dock().1, dock::MIN_ROWS);
 }
 
 #[test]
-fn right_splitter_drag_resizes_and_saves() {
+fn dragging_the_inspector_title_docks_it_beside_the_table_and_back() {
     let mut state = fixture();
-    state.detail.set_dock(DockPosition::Right, 48);
-    let (_, area) = render_laid_out(&mut state, 160, 40);
-    let grip = rect(&state, Hit::DetailSplitter);
-    assert_eq!((grip.x, grip.width, grip.height), (area.x, 1, area.height));
-    let start = Point::new(grip.x, grip.y + 3);
-    mouse(&mut state, MouseEventKind::Down(MouseButton::Left), start);
-    mouse(
-        &mut state,
-        MouseEventKind::Drag(MouseButton::Left),
-        Point::new(start.x - 8, start.y),
-    );
-    assert_eq!(state.detail.dock(), (DockPosition::Right, 56));
+    render_explorer(&mut state, 160, 40);
     state.take_requests();
-    mouse(
+    let inspector = pane_rect(&mut state, Pane::Inspector);
+    let table = pane_rect(&mut state, Pane::Table);
+    // Near the table's right edge: dock beside it.
+    drag(
         &mut state,
-        MouseEventKind::Up(MouseButton::Left),
-        Point::new(start.x - 8, start.y),
+        Point::new(inspector.x + 6, inspector.y),
+        Point::new(table.right() - 2, table.y + table.height / 2),
     );
+    assert_eq!(state.detail.dock().0, DockPosition::Right);
     assert_eq!(state.take_requests(), vec![UiRequest::SaveSettings]);
+    render_explorer(&mut state, 160, 40);
+    let beside = pane_rect(&mut state, Pane::Inspector);
+    assert_eq!(beside.right(), 160);
+    // Along the table's bottom edge: below it again.
+    let table = pane_rect(&mut state, Pane::Table);
+    drag(
+        &mut state,
+        Point::new(beside.x + 6, beside.y),
+        Point::new(table.x + table.width / 2, table.bottom() - 2),
+    );
+    assert_eq!(state.detail.dock().0, DockPosition::Bottom);
 }
 
 #[test]
-fn click_without_drag_does_not_resize_or_save() {
+fn a_click_on_the_title_does_not_resize_or_save() {
     let mut state = fixture();
-    state.detail.set_dock(DockPosition::Bottom, 200);
+    state.detail.set_dock(DockPosition::Bottom, 20);
     state.save_panels();
-    render_laid_out(&mut state, 120, 40);
+    render_explorer(&mut state, 120, 40);
     state.take_requests();
-    let grip = rect(&state, Hit::DetailSplitter);
-    let at = Point::new(grip.x + 2, grip.y);
+    let inspector = pane_rect(&mut state, Pane::Inspector);
+    let at = Point::new(inspector.x + 6, inspector.y);
     mouse(&mut state, MouseEventKind::Down(MouseButton::Left), at);
     mouse(&mut state, MouseEventKind::Up(MouseButton::Left), at);
-    assert_eq!(state.detail.dock().1, 200);
+    assert_eq!(state.detail.dock().1, 20);
     assert!(state.take_requests().is_empty());
+}
+
+#[test]
+fn narrow_terminals_move_the_inspector_under_the_table_then_show_the_table_alone() {
+    let mut state = fixture();
+    state.detail.set_dock(DockPosition::Right, 48);
+    render_explorer(&mut state, 160, 40);
+    assert_eq!(pane_rect(&mut state, Pane::Inspector).right(), 160);
+    render_explorer(&mut state, 70, 40);
+    let under = pane_rect(&mut state, Pane::Inspector);
+    assert_eq!((under.x, under.width), (0, 70));
+    assert_eq!(
+        state.detail.dock().0,
+        DockPosition::Right,
+        "the user's choice stays"
+    );
+    render_explorer(&mut state, 40, 30);
+    assert!(!state.arrange_panels().shows(&Pane::Inspector));
+    assert!(state.arrange_panels().bare, "alone, the table has no frame");
+    // Asking for details there opens them full screen.
+    state.detail.close();
+    state.handle_event(&Event::Key(KeyStroke::simple(KeyCode::Enter)));
+    assert!(state.detail.is_full());
 }
 
 #[test]
@@ -1046,7 +1137,7 @@ fn limited_access_and_truncation_show_a_notice_under_the_tabs() {
         "showing the first 4096 open files".into(),
     ));
     state.detail.apply(d);
-    let area = Rect::new(0, 20, 120, 16);
+    let area = Rect::new(0, 21, 120, 15);
     let buffer = render(&mut state, area, 120, 40);
     let tabs = row_text(&buffer, 22);
     assert!(tabs.contains("Overview"), "{tabs}");

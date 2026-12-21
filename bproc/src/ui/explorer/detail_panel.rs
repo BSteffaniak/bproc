@@ -11,17 +11,18 @@ use super::actions::Action;
 use super::dock::{self, Pane};
 use super::hits::Hit;
 use super::paint::{Frame, centered, theme, truncate};
-use super::{Click, Drag, ExplorerState, Outcome, UiRequest};
+use super::{Click, ExplorerState, Outcome, UiRequest};
 use crate::config::DockPosition;
 use crate::procs::ProcessKey;
 use crate::procs::detail::DeepDetail;
 use crate::procs::model::ProcState;
 use bmux_keyboard::{KeyCode, KeyStroke};
-use bmux_tui::event::{MouseButton, MouseEvent, MouseEventKind};
 use bmux_tui::geometry::Rect;
 use bmux_tui::style::{Color, Modifier, Style};
+use bmux_tui::text::{Line, Span};
 use bmux_tui::text_width::display_width;
-use bmux_tui_components::panel_layout::{PanelLayout, PanelSnapshot, Size};
+use bmux_tui_components::panel_layout::{PanelLayout, PanelSave, Size};
+use std::cell::RefCell;
 use tabs::Body;
 use text::{BLine, Seg, paint_line, paint_lines};
 
@@ -85,10 +86,9 @@ pub struct DetailPanel {
     body_rows: usize,
     /// Area painted last frame.
     area: Rect,
-    /// Where the panel docks beside the table, and its size.
-    pub panels: PanelLayout<Pane>,
-    /// Panel extent (rows or cells) when a splitter drag began.
-    drag_from: Option<u16>,
+    /// The Processes screen's panels: the table, this inspector and the
+    /// docked assistant (see `dock.rs`).
+    pub panels: RefCell<PanelLayout<Pane>>,
     /// Keyboard row cursor per tab (full screen): an index into `targets`.
     cursor: [Option<usize>; Tab::ALL.len()],
     /// Actionable rows of the current tab at the last paint: scroll-line
@@ -107,8 +107,7 @@ impl Default for DetailPanel {
             content_rows: 0,
             body_rows: 0,
             area: Rect::default(),
-            panels: dock::layout(DockPosition::Bottom, dock::DEFAULT_ROWS),
-            drag_from: None,
+            panels: RefCell::new(dock::layout(DockPosition::Bottom, dock::DEFAULT_ROWS)),
             cursor: Default::default(),
             targets: Vec::new(),
         }
@@ -116,30 +115,37 @@ impl Default for DetailPanel {
 }
 
 impl DetailPanel {
-    /// Where the panel docks and its requested size in cells.
+    /// Where the panel docks (beside or below) and its requested size in
+    /// cells, as the user arranged it.
     pub fn dock(&self) -> (DockPosition, u16) {
-        dock::dock_of(&self.panels.snapshot().root)
+        dock::dock_of(self.panels.borrow().root())
     }
-    /// Dock the panel at `dock`, `cells` rows or columns.
+    /// Dock the panel beside (right of) or below the table, `cells` columns
+    /// or rows.
     pub fn set_dock(&mut self, dock: DockPosition, cells: u16) {
-        if self.dock().0 == dock {
-            // Always in the layout, so the size is always settable.
-            let _ = self.panels.set_size(&Pane::Inspector, Size::cells(cells));
-        } else {
-            self.panels.restore(dock::snapshot(dock, cells));
+        let panels = self.panels.get_mut();
+        // Moving and sizing need the panel present, even with no process.
+        let present = panels.is_present(&Pane::Inspector);
+        panels.set_present(&Pane::Inspector, true);
+        if dock::dock_of(panels.root()).0 != dock {
+            let _ = panels.move_panel(&Pane::Inspector, &dock::target(dock));
         }
+        let _ = panels.set_size(&Pane::Inspector, Size::cells(cells));
+        panels.set_present(&Pane::Inspector, present);
     }
     /// Load a saved layout (`None`: the default).
-    pub fn restore_layout(&mut self, saved: Option<&PanelSnapshot<Pane>>) {
-        self.panels
-            .restore(saved.cloned().unwrap_or_else(dock::default_snapshot));
+    pub fn restore_layout(&mut self, saved: Option<&PanelSave<Pane>>) {
+        let panels = self.panels.get_mut();
+        panels.load(saved.cloned().unwrap_or_else(dock::default_snapshot));
+        dock::apply_rules(panels);
     }
     /// The layout to save.
-    pub fn saved_layout(&self) -> PanelSnapshot<Pane> {
-        PanelSnapshot {
-            focus: None,
-            ..self.panels.snapshot()
-        }
+    pub fn saved_layout(&self) -> PanelSave<Pane> {
+        dock::saved(&self.panels.borrow())
+    }
+    /// Whether the user minimized the panel.
+    pub fn is_minimized(&self) -> bool {
+        self.panels.borrow().is_minimized(&Pane::Inspector)
     }
     pub fn open(&mut self, key: ProcessKey, full: bool) {
         if self.key != Some(key) {
@@ -155,7 +161,6 @@ impl DetailPanel {
         self.key = None;
         self.full = false;
         self.detail = None;
-        self.drag_from = None;
     }
     pub fn key(&self) -> Option<ProcessKey> {
         self.key
@@ -315,10 +320,9 @@ fn notice_style() -> Style {
     Style::new().fg(Color::Yellow).add_modifier(Modifier::DIM)
 }
 
-/// Rows of the panel, top to bottom.
+/// Rows of the panel, top to bottom (its title is the pane's).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Plan {
-    title: Rect,
     crumbs: Rect,
     tabs: Rect,
     banner: Rect,
@@ -331,17 +335,15 @@ fn plan(inner: Rect, ghost: bool, notice: bool) -> Plan {
     let h = inner.height;
     let row = |y: u16, on: bool| Rect::new(inner.x, y, inner.width, u16::from(on));
     let mut y = inner.y;
-    let title = row(y, h >= 1);
-    y = y.saturating_add(title.height);
-    let crumbs = row(y, h >= 8);
+    let crumbs = row(y, h >= 7);
     y = y.saturating_add(crumbs.height);
-    let tabs = row(y, h >= 2);
+    let tabs = row(y, h >= 1);
     y = y.saturating_add(tabs.height);
-    let banner = row(y, ghost && h >= 5);
+    let banner = row(y, ghost && h >= 4);
     y = y.saturating_add(banner.height);
-    let notice = row(y, notice && h >= 7);
+    let notice = row(y, notice && h >= 6);
     y = y.saturating_add(notice.height);
-    let actions_on = h >= 6;
+    let actions_on = h >= 5;
     let bottom = inner.y.saturating_add(h);
     let actions = Rect::new(
         inner.x,
@@ -352,7 +354,6 @@ fn plan(inner: Rect, ghost: bool, notice: bool) -> Plan {
     let body_end = bottom.saturating_sub(actions.height);
     let body = Rect::new(inner.x, y, inner.width, body_end.saturating_sub(y));
     Plan {
-        title,
         crumbs,
         tabs,
         banner,
@@ -389,25 +390,9 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState
         return;
     }
     frame.fill(area, theme::base());
-    let docked = state.detail.is_docked();
-    let mut inner = area;
-    if docked && state.detail.dock().0 == DockPosition::Right {
-        for y in area.y..area.y.saturating_add(area.height) {
-            frame.cell(area.x, y, "┃", theme::panel_border());
-        }
-        frame.hit(
-            Rect::new(area.x, area.y, 1, area.height),
-            Hit::DetailSplitter,
-        );
-        inner = Rect::new(area.x + 1, area.y, area.width - 1, area.height);
-        if inner.width == 0 {
-            return;
-        }
-    }
     let ghost = is_ghost(state, &key);
     let caveat = state.detail.detail().and_then(notice);
-    let p = plan(inner, ghost, caveat.is_some());
-    draw_title(frame, p.title, state, key, ghost);
+    let p = plan(area, ghost, caveat.is_some());
     draw_crumbs(frame, p.crumbs, state, key);
     draw_tabs(frame, p.tabs, state, key);
     if p.banner.height > 0 {
@@ -432,74 +417,26 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState
     draw_actions(frame, p.actions, state, key, ghost);
 }
 
-fn draw_title(
-    frame: &mut Frame<'_, '_, '_>,
-    r: Rect,
-    state: &ExplorerState,
-    key: ProcessKey,
-    ghost: bool,
-) {
-    if r.height == 0 || r.width == 0 {
-        return;
-    }
-    let style = theme::header();
-    frame.fill(r, style);
-    let docked = state.detail.is_docked();
-    let bottom_dock = docked && state.detail.dock().0 == DockPosition::Bottom;
-    if bottom_dock {
-        frame.hit(r, Hit::DetailSplitter);
-    }
-    let close = "[✕]";
-    let toggle = if state.detail.is_full() {
-        "[⤡]"
-    } else {
-        "[⤢]"
+/// The pane title: the process, its PID, user and state.
+pub fn title(state: &ExplorerState) -> Line {
+    let Some(key) = state.detail.key() else {
+        return Line::raw("Details");
     };
-    let bw = display_width(close) as u16;
-    let mut right = r.x.saturating_add(r.width);
-    if r.width >= bw + 6 {
-        right = right.saturating_sub(bw + 1);
-        let at = Rect::new(right, r.y, bw, 1);
-        frame.text(at, close, theme::header_active());
-        frame.hit(at, Hit::DetailClose);
-        if r.width >= bw * 2 + 14 {
-            right = right.saturating_sub(bw + 1);
-            let at = Rect::new(right, r.y, bw, 1);
-            frame.text(at, toggle, theme::header_active());
-            frame.hit(at, Hit::DetailDockToggle);
-        }
-    }
     let row = state.store.get(&key);
-    let name = state.name_of(&key);
     let user = row
         .and_then(|r| r.entry.record.user.clone())
         .or_else(|| row.and_then(|r| r.entry.record.uid.map(|u| format!("uid {u}"))))
         .unwrap_or_else(|| "–".into());
-    let status = if ghost {
+    let status = if is_ghost(state, &key) {
         "exited".to_string()
     } else {
         row.map(|r| r.entry.sample.state.label().to_lowercase())
             .unwrap_or_default()
     };
-    let grip = if bottom_dock { " ⠿ " } else { " " };
-    let avail = usize::from(right.saturating_sub(r.x).saturating_sub(1));
-    let rest = format!(" · PID {} · {user} · {status}", key.pid);
-    let line = BLine::new(vec![
-        Seg::new(grip, style),
-        Seg::new(name, style.add_modifier(Modifier::BOLD)),
-        Seg::new(rest, style),
-    ]);
-    let full: String = line.text();
-    let clipped = truncate(&full, avail);
-    if clipped == full {
-        paint_line(frame, Rect::new(r.x, r.y, avail as u16, 1), &line);
-    } else {
-        frame.text(
-            Rect::new(r.x, r.y, avail as u16, 1),
-            &clipped,
-            style.add_modifier(Modifier::BOLD),
-        );
-    }
+    Line::from_spans(vec![
+        Span::styled(state.name_of(&key), theme::bold()),
+        Span::raw(format!(" · PID {} · {user} · {status}", key.pid)),
+    ])
 }
 
 fn draw_crumbs(frame: &mut Frame<'_, '_, '_>, r: Rect, state: &ExplorerState, key: ProcessKey) {
@@ -923,14 +860,6 @@ fn navigate(state: &mut ExplorerState, key: ProcessKey) {
     state.request(UiRequest::LoadDetail(key));
 }
 
-fn toggle_full(state: &mut ExplorerState) {
-    let full = !state.detail.is_full();
-    state.detail.set_full(full);
-    if !full && let Some(key) = state.detail.key() {
-        state.select_visible(key);
-    }
-}
-
 pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
     let Some(key) = state.detail.key() else {
         return Outcome::Ignored;
@@ -950,20 +879,6 @@ pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
         Hit::DetailBody | Hit::DetailRow { .. } | Hit::ProcessLink { .. } if wheel != 0 => {
             state.detail.scroll_by(wheel as isize);
         }
-        Hit::DetailClose if left => state.detail.close(),
-        Hit::DetailDockToggle if left => toggle_full(state),
-        Hit::DetailSplitter if left => {
-            if click.double {
-                state.detail.drag_from = None;
-                toggle_full(state);
-            } else {
-                let area = state.detail.area;
-                state.detail.drag_from = Some(match state.detail.dock().0 {
-                    DockPosition::Bottom => area.height,
-                    DockPosition::Right => area.width,
-                });
-            }
-        }
         Hit::DetailRow { .. } | Hit::ProcessLink { .. } if left => {
             return activate(state, click.hit);
         }
@@ -976,45 +891,6 @@ pub fn handle_mouse(state: &mut ExplorerState, click: &Click<'_>) -> Outcome {
             }
         }
         _ => return Outcome::Ignored,
-    }
-    Outcome::Consumed
-}
-
-pub fn handle_drag(state: &mut ExplorerState, drag: &Drag, mouse: &MouseEvent) -> Outcome {
-    if drag.hit != Hit::DetailSplitter || !state.detail.is_docked() {
-        state.detail.drag_from = None;
-        return Outcome::Ignored;
-    }
-    let released = matches!(mouse.kind, MouseEventKind::Up(MouseButton::Left));
-    let Some(extent) = state.detail.drag_from else {
-        return Outcome::Consumed;
-    };
-    let dock = state.detail.dock().0;
-    let (moved, shown) = {
-        let arrangement = state.arrange_panels();
-        let rect = arrangement
-            .panel(&Pane::Inspector)
-            .map(|p| p.rect)
-            .unwrap_or_default();
-        match dock {
-            DockPosition::Bottom => (
-                i32::from(drag.origin.y) - i32::from(mouse.position.y),
-                rect.height,
-            ),
-            DockPosition::Right => (
-                i32::from(drag.origin.x) - i32::from(mouse.position.x),
-                rect.width,
-            ),
-        }
-    };
-    let delta = i32::from(extent) + moved - i32::from(shown);
-    if delta != 0 {
-        // At a limit the layout refuses; the panel simply stops there.
-        let _ = state.detail.panels.resize(&Pane::Inspector, None, delta);
-    }
-    if released {
-        state.detail.drag_from = None;
-        state.save_panels();
     }
     Outcome::Consumed
 }

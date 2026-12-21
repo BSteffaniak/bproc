@@ -657,6 +657,29 @@ impl RowLook {
     }
 }
 
+/// The table's pane title.
+pub fn title(state: &ExplorerState) -> Line {
+    Line::raw(if state.settings.tree {
+        "Processes · tree"
+    } else {
+        "Processes"
+    })
+}
+
+/// The table's pane right title: how many rows it shows of how many live.
+pub fn right_title(state: &ExplorerState) -> Line {
+    let shown = state.table.rows().len();
+    let live = state.store.len_live();
+    Line::from_spans(vec![Span::styled(
+        if shown == live {
+            format!(" {shown} ")
+        } else {
+            format!(" {shown} of {live} ")
+        },
+        theme::dim(),
+    )])
+}
+
 pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState) {
     if area.width == 0 || area.height == 0 {
         state.table.body_height = 0;

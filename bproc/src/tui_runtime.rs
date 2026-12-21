@@ -690,7 +690,7 @@ impl Application {
                     self.config.watch_rules = self.app.explorer.watch.rules.clone();
                     self.effect(
                         Effect::Explorer {
-                            settings: self.config.explorer.clone(),
+                            settings: Box::new(self.config.explorer.clone()),
                             rules: self.config.watch_rules.clone(),
                         },
                         update,

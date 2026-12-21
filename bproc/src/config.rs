@@ -2,7 +2,7 @@
 
 use crate::ui::explorer::dock::{self, Pane};
 use anyhow::{Context, Result};
-use bmux_tui_components::panel_layout::PanelSnapshot;
+use bmux_tui_components::panel_layout::PanelSave;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -248,9 +248,9 @@ pub struct ExplorerSettings {
     pub hide_kernel_threads: bool,
     pub only_mine: bool,
     pub net_active_only: bool,
-    /// Where the details panel docks and its size (absent = default).
+    /// The Processes screen's panel layout (absent = default).
     #[serde(deserialize_with = "lenient")]
-    pub panels: Option<PanelSnapshot<Pane>>,
+    pub panels: Option<PanelSave<Pane>>,
     /// Before `panels`: converted on load, never written.
     #[serde(rename = "dock", deserialize_with = "lenient", skip_serializing)]
     pub legacy_dock: Option<DockPosition>,
@@ -642,7 +642,7 @@ mod tests {
         for (written, expected) in [
             (
                 r#"{"dock_size": 3}"#,
-                dock::snapshot(DockPosition::Bottom, 6),
+                dock::snapshot(DockPosition::Bottom, dock::MIN_ROWS),
             ),
             (
                 r#"{"dock_size": 20}"#,
@@ -674,6 +674,26 @@ mod tests {
         // A fresh config keeps the default layout implicit.
         fs::write(&path, r#"{"explorer": {}}"#).unwrap();
         assert_eq!(Config::load_from(&path).unwrap().explorer.panels, None);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn panel_snapshots_written_before_panel_saves_still_load() {
+        // What the two-panel dock wrote: a `PanelSnapshot` of table + inspector.
+        let path = temp_path("snapshot");
+        let written = r#"{"explorer": {"panels": {"root": {"Group": {"axis": "Horizontal",
+            "members": [{"node": {"Panel": "Table"}, "size": {"Weight": 1}, "fill": true},
+                        {"node": {"Panel": "Inspector"}, "size": {"Cells": 60}}]}},
+            "minimized": [], "closed": [], "maximized": null, "focus": null}}}"#;
+        fs::write(&path, written).unwrap();
+        let explorer = Config::load_from(&path).unwrap().explorer;
+        let panels = explorer.panels.clone().unwrap();
+        assert_eq!(
+            dock::dock_of(&panels.snapshot.root),
+            (DockPosition::Right, 60)
+        );
+        let state = crate::ui::explorer::ExplorerState::new(explorer, Vec::new());
+        assert_eq!(state.detail.dock(), (DockPosition::Right, 60));
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

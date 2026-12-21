@@ -110,10 +110,6 @@ pub enum Hit {
     // Detail panel (detail_panel.rs)
     DetailTab(usize),
     DetailAction(Action),
-    DetailClose,
-    DetailDockToggle,
-    /// The splitter between table and docked panel (drag to resize).
-    DetailSplitter,
     DetailBody,
     DetailRow {
         row: usize,

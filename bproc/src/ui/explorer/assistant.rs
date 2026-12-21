@@ -224,6 +224,12 @@ impl ExplorerState {
         if self.assistant.docked {
             self.screen = Screen::Processes;
             self.detail.set_full(false);
+            // Docking it is asking to see it.
+            let _ = self
+                .detail
+                .panels
+                .get_mut()
+                .set_minimized(&super::dock::Pane::Assistant, false);
             self.assistant_start();
         }
     }
@@ -552,12 +558,9 @@ fn draw_picker(frame: &mut Frame<'_, '_, '_>, area: Rect, picker: &Picker) {
     }
 }
 
-pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState) {
-    if area.width < 4 || area.height < 3 {
-        return;
-    }
-    let focused = state.assistant_focused();
-    let panel = &mut state.assistant;
+/// The panel's title: the model and usage when known.
+pub fn title(state: &ExplorerState) -> String {
+    let panel = &state.assistant;
     let mut title = String::from("Assistant");
     if let Some(model) = &panel.model {
         title.push_str(" · ");
@@ -567,16 +570,32 @@ pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState
         title.push_str(" · ");
         title.push_str(usage);
     }
-    let border = if focused {
+    title
+}
+
+/// The Assistant screen: the panel in its own frame.
+pub fn draw(frame: &mut Frame<'_, '_, '_>, area: Rect, state: &mut ExplorerState) {
+    if area.width < 4 || area.height < 3 {
+        return;
+    }
+    let border = if state.assistant_focused() {
         theme::accent()
     } else {
         theme::panel_border()
     };
-    let inner = frame.panel(area, Some(&title), border, theme::base());
+    let inner = frame.panel(area, Some(&title(state)), border, theme::base());
     frame.hit(area, Hit::AssistantBody);
+    draw_body(frame, inner, state);
+}
+
+/// The panel's content inside its frame (docked: the layout's pane).
+pub fn draw_body(frame: &mut Frame<'_, '_, '_>, inner: Rect, state: &mut ExplorerState) {
+    frame.hit(inner, Hit::AssistantBody);
     if inner.width == 0 || inner.height < 2 {
         return;
     }
+    let focused = state.assistant_focused();
+    let panel = &mut state.assistant;
     let width = inner.width as usize;
     let mut top = inner.y;
     let mut bottom = inner.y + inner.height;

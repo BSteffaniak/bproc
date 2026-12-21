@@ -52,8 +52,14 @@ pub const INSPECTOR: &[(&str, &str)] = &[
     ),
     ("y", "Copy the selected env var"),
     ("Esc", "Leave full screen / close"),
-    ("Drag splitter", "Resize the panel"),
-    ("Dbl-click splitter", "Toggle full screen"),
+    ("Drag divider", "Resize the panels"),
+    ("Drag title", "Dock the panel elsewhere"),
+    ("Dbl-click title", "Maximize / restore (full screen)"),
+    ("Title ▾ ⤢ ×", "Minimize, maximize, close"),
+    ("Ctrl+W h j k l", "Focus another panel"),
+    ("Ctrl+W H J K L", "Move the panel"),
+    ("Ctrl+W < > - +", "Resize the panel"),
+    ("Ctrl+W z m c R", "Maximize, minimize, close, reset layout"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,11 +124,11 @@ pub fn sections(query: &str) -> Vec<Vec<Entry>> {
     let inspector: Vec<Entry> = INSPECTOR
         .iter()
         .enumerate()
-        .filter(|(_, (keys, what))| matches(query, &[keys, what, "inspector", "details"]))
+        .filter(|(_, (keys, what))| matches(query, &[keys, what, "inspector", "details", "panels"]))
         .map(|(i, _)| Entry::Inspector(i))
         .collect();
     if !inspector.is_empty() {
-        let mut section = vec![Entry::Heading("Inspector")];
+        let mut section = vec![Entry::Heading("Inspector & panels")];
         section.extend(inspector);
         out.push(section);
     }
@@ -761,7 +767,7 @@ mod tests {
     #[test]
     fn inspector_section_lists_detail_panel_keys() {
         let all: Vec<Entry> = sections("").into_iter().flatten().collect();
-        assert!(all.contains(&Entry::Heading("Inspector")));
+        assert!(all.contains(&Entry::Heading("Inspector & panels")));
         assert_eq!(
             all.iter()
                 .filter(|e| matches!(e, Entry::Inspector(_)))
@@ -769,7 +775,7 @@ mod tests {
             INSPECTOR.len()
         );
         let found: Vec<Entry> = sections("inspector").into_iter().flatten().collect();
-        assert!(found.contains(&Entry::Heading("Inspector")));
+        assert!(found.contains(&Entry::Heading("Inspector & panels")));
         let mut state = ExplorerState::default();
         open_help(&mut state);
         let text = render(&mut state, 160, 60);
