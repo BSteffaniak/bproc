@@ -141,6 +141,13 @@ fn fixture() -> ExplorerState {
 }
 
 /// Paint only the panel into `area` of a `w`×`h` screen and commit its hits.
+/// Draw the inspector into its body in the panel layout on a `w`×`h`
+/// screen, where pointer events reach it.
+fn render_docked(state: &mut ExplorerState, w: u16, h: u16) -> Buffer {
+    let area = state.layout(Rect::new(0, 0, w, h)).dock;
+    render(state, area, w, h)
+}
+
 fn render(state: &mut ExplorerState, area: Rect, w: u16, h: u16) -> Buffer {
     let screen = Rect::new(0, 0, w, h);
     state.last_area = screen;
@@ -424,12 +431,12 @@ fn overview_uses_two_columns_when_wide_and_stacks_when_narrow() {
 #[test]
 fn clicking_and_scrolling_tabs() {
     let mut state = fixture();
-    render(&mut state, Rect::new(0, 10, 120, 16), 120, 30);
+    render_docked(&mut state, 120, 30);
     let files = rect(&state, Hit::DetailTab(Tab::Files.index()));
     assert_eq!(click(&mut state, files), Outcome::Consumed);
     assert_eq!(state.detail.tab(), Tab::Files);
 
-    render(&mut state, Rect::new(0, 10, 120, 16), 120, 30);
+    render_docked(&mut state, 120, 30);
     let at = rect(&state, Hit::DetailTab(0));
     mouse(
         &mut state,
@@ -597,7 +604,7 @@ fn links_navigate_and_request_detail() {
 fn clicking_an_env_row_copies_it() {
     let mut state = fixture();
     state.detail.set_tab(Tab::Env);
-    render(&mut state, Rect::new(0, 0, 100, 20), 100, 20);
+    render_docked(&mut state, 100, 30);
     state.take_requests();
     click_hit(&mut state, Hit::DetailRow { row: 1 });
     assert_eq!(
@@ -801,7 +808,7 @@ fn keyboard_full_screen_tabs_scroll_and_escape() {
     assert_eq!(state.detail.tab(), Tab::Events);
 
     state.detail.set_tab(Tab::Env);
-    render(&mut state, Rect::new(0, 0, 100, 20), 100, 20);
+    render_docked(&mut state, 100, 30);
     key(&mut state, KeyCode::PageDown);
     let page = state.detail.scroll();
     assert!(page > 2, "{page}");
@@ -925,7 +932,7 @@ fn full_screen_env_cursor_copies_with_y_and_enter() {
     let mut state = fixture();
     state.detail.set_full(true);
     state.detail.set_tab(Tab::Env);
-    render(&mut state, Rect::new(0, 0, 100, 20), 100, 20);
+    render_docked(&mut state, 100, 30);
     state.take_requests();
     // No cursor yet: y explains rather than copying.
     assert_eq!(key(&mut state, KeyCode::Char('y')), Outcome::Consumed);
@@ -968,7 +975,7 @@ fn full_screen_cursor_follows_and_snaps_to_scroll() {
     long_env(&mut state);
     state.detail.set_full(true);
     state.detail.set_tab(Tab::Env);
-    render(&mut state, Rect::new(0, 0, 100, 20), 100, 20);
+    render_docked(&mut state, 100, 30);
     for _ in 0..30 {
         key(&mut state, KeyCode::Down);
     }
@@ -1204,4 +1211,29 @@ fn dock_toggle_saves_the_layout_and_a_new_state_restores_it() {
     assert_eq!(restored.detail.dock(), (DockPosition::Right, 56));
     state.toggle_dock();
     assert_eq!(state.detail.dock(), (DockPosition::Bottom, 14));
+}
+
+#[test]
+fn a_dragged_dock_reports_the_size_it_shows() {
+    // A divider drag can leave weights or shares in the tree: the size is then
+    // what it shows, not a default.
+    let mut state = fixture();
+    state.detail.set_dock(DockPosition::Right, 48);
+    render_docked(&mut state, 160, 40);
+    let panels = state.detail.panels.get_mut();
+    panels
+        .set_size(&Pane::Inspector, Size::percent(50))
+        .unwrap();
+    let area = state.layout(state.last_area).main;
+    let width = {
+        let panels = state.detail.panels.get_mut();
+        panels
+            .arrange_in(area)
+            .panel(&Pane::Inspector)
+            .unwrap()
+            .rect
+            .width
+    };
+    assert_ne!(width, dock::DEFAULT_ROWS * 4);
+    assert_eq!(state.detail.dock(), (DockPosition::Right, width));
 }

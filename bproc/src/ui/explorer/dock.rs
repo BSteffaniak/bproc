@@ -39,9 +39,6 @@ pub const ASSISTANT_MIN: (u16, u16) = (36, 6);
 pub const ASSISTANT_MAX_COLS: u16 = 90;
 /// Below this many columns the inspector sits under the table.
 pub const INSPECTOR_BESIDE_MIN: u16 = 84;
-/// Below this many columns the assistant sits under everything: room for
-/// the table, an inspector beside it and the assistant at their smallest.
-pub const ASSISTANT_BESIDE_MIN: u16 = TABLE_MIN.0 + MIN_COLS + ASSISTANT_MIN.0 + 2;
 /// Below this many columns or rows only one panel shows (the table, unless
 /// another is maximized), without chrome.
 pub const ALONE_BELOW: (u16, u16) = (44, 9);
@@ -131,8 +128,9 @@ pub fn apply_rules(layout: &mut PanelLayout<Pane>) {
     layout.set_relocation(
         &Pane::Assistant,
         Some(
-            Relocation::new(ASSISTANT_BESIDE_MIN, Target::Root(Direction::Down))
-                .size(Size::percent(50)),
+            // Under everything once the panels beside it no longer fit at
+            // their smallest.
+            Relocation::when_cramped(Target::Root(Direction::Down)).size(Size::percent(50)),
         ),
     );
 }
@@ -304,16 +302,29 @@ mod tests {
     }
 
     #[test]
-    fn the_assistant_sits_beside_everything_when_wide_and_below_when_narrow() {
-        let layout = layout(DockPosition::Bottom, DEFAULT_ROWS);
-        let wide = layout.arrange(Rect::new(0, 0, 150, 40));
-        let assistant = wide.panel(&Pane::Assistant).unwrap().rect;
-        assert_eq!((assistant.y, assistant.height), (0, 40));
-        assert_eq!(assistant.right(), 150);
-        let narrow = layout.arrange(Rect::new(0, 0, 80, 40));
-        let assistant = narrow.panel(&Pane::Assistant).unwrap().rect;
-        assert_eq!((assistant.x, assistant.width), (0, 80));
-        assert_eq!(assistant.bottom(), 40);
+    fn the_assistant_sits_beside_everything_until_it_no_longer_fits() {
+        let beside = |layout: &PanelLayout<Pane>, width: u16| {
+            let arranged = layout.arrange(Rect::new(0, 0, width, 40));
+            let assistant = arranged.panel(&Pane::Assistant).unwrap().rect;
+            if (assistant.y, assistant.height, assistant.right()) == (0, 40, width) {
+                true
+            } else {
+                assert_eq!((assistant.x, assistant.width), (0, width), "under");
+                assert_eq!(assistant.bottom(), 40);
+                false
+            }
+        };
+        // The table, then the inspector below it: beside while the table and
+        // the assistant fit at their smallest.
+        let below = layout(DockPosition::Bottom, DEFAULT_ROWS);
+        let fits = TABLE_MIN.0 + ASSISTANT_MIN.0;
+        assert!(beside(&below, 150));
+        assert!(beside(&below, fits));
+        assert!(!beside(&below, fits - 1));
+        // With the inspector beside the table too, it needs room for all three.
+        let right = layout(DockPosition::Right, 48);
+        assert!(beside(&right, 150));
+        assert!(!beside(&right, 100));
     }
 
     #[test]

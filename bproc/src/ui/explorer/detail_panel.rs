@@ -118,20 +118,34 @@ impl DetailPanel {
     /// Where the panel docks (beside or below) and its requested size in
     /// cells, as the user arranged it.
     pub fn dock(&self) -> (DockPosition, u16) {
-        dock::dock_of(self.panels.borrow().root())
+        let panels = self.panels.borrow();
+        let (dock, cells) = dock::dock_of(panels.root());
+        if matches!(
+            panels.requested_size(&Pane::Inspector),
+            Some(Size::Cells(_))
+        ) {
+            return (dock, cells);
+        }
+        // A weight (after a divider drag) or a share: the size it shows at.
+        let shown = panels.arrangement().and_then(|arranged| {
+            let rect = arranged.panel(&Pane::Inspector)?.rect;
+            let moved = arranged.relocated.contains(&Pane::Inspector);
+            (!moved && arranged.maximized.is_none()).then_some(rect)
+        });
+        match (shown, dock) {
+            (Some(rect), DockPosition::Bottom) => (dock, rect.height),
+            (Some(rect), DockPosition::Right) => (dock, rect.width),
+            (None, _) => (dock, cells),
+        }
     }
     /// Dock the panel beside (right of) or below the table, `cells` columns
     /// or rows.
     pub fn set_dock(&mut self, dock: DockPosition, cells: u16) {
         let panels = self.panels.get_mut();
-        // Moving and sizing need the panel present, even with no process.
-        let present = panels.is_present(&Pane::Inspector);
-        panels.set_present(&Pane::Inspector, true);
         if dock::dock_of(panels.root()).0 != dock {
             let _ = panels.move_panel(&Pane::Inspector, &dock::target(dock));
         }
         let _ = panels.set_size(&Pane::Inspector, Size::cells(cells));
-        panels.set_present(&Pane::Inspector, present);
     }
     /// Load a saved layout (`None`: the default).
     pub fn restore_layout(&mut self, saved: Option<&PanelSave<Pane>>) {

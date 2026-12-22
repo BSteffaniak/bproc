@@ -842,7 +842,7 @@ mod tests {
         let mut state = ExplorerState::default();
         open(&mut state);
         render(&mut state, 120, 90);
-        let panels = state.layout(state.last_area).panels;
+        let panels = state.layout(state.last_area).main;
         let hi = panels.height - dock::TABLE_MIN.1;
         assert!(hi > 51, "tall terminal allows a big dock: {hi}");
         state.detail.set_dock(DockPosition::Bottom, 50);
